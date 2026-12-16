@@ -6,31 +6,38 @@ A 3D warehouse yard you can watch live: stored containers in their slots, trucks
 
 | Topic | Decision | Why |
 |---|---|---|
-| Product name | **Yardline** (placeholder) | The reference's name and logo belong to its author; we only borrow the layout and behaviour. Easy to rename in one place. |
-| Sites | **One yard** | The reference switches between several sites; the brief describes one warehouse. Multi-site would be a scope change. |
+| Product name | **Yardline** (confirmed 2026-12-16; no agency branding) | The reference's name and logo belong to its author; we only borrow the layout and behaviour. |
+| Departments | **One warehouse campus, 3 departments to start** (confirmed): **Dry Storage**, **Cold Chain** and **Cross-Dock**. Each has its own building, docks and storage zones; they share one road, gate and yard. A department switcher in the top bar (plus "All departments") flies the camera to it and filters the stats. | The reference's "site" switcher becomes a department switcher. A `Department` table and a layout config make adding a 4th department one entry. |
 | Camera | Orthographic, isometric angle (yaw 45°, pitch ~35°), pan + zoom, eased fly-to on select/search. Rotation off by default. | Per brief. The reference looks perspective; ortho keeps sizes constant and reads cleaner. |
 | Detail view | **Right-side panel** (not a centred modal) | Matches the reference and keeps the scene visible while you inspect. |
 | Database | Prisma + **SQLite** file for dev; Postgres via switching `provider` + `DATABASE_URL` | Zero setup for `npm run dev`. Prisma can't read the provider from env, so the switch is one line, documented in the README. |
 | Repo | npm workspaces: `apps/web`, `apps/server`, `packages/shared`; `git init` inside PR-9 | Per brief. One root `npm run dev` runs both apps with `concurrently`. |
 | Units | 1 three.js unit = 1 metre; +X east, +Z south, Y up | Real container sizes (20 ft ≈ 6.1 × 2.6 × 2.4 m) make layout easy to reason about. |
 | Palette | `#FFFFFF`/`#F4F4F2` ground, `#111111`/`#2B2B2B` buildings, roads and text, orange `#FF6A00` with tints `#FF8A3D`, `#FFB27A` and shade `#D94F00` | White/black/orange only, with flat colours and no gradients. |
-| Boxes & pallets | Off-white/light-grey boxes on charcoal pallets; ISO containers in orange tints | Keeps cargo inside the palette while staying readable. |
+| Boxes & pallets | Off-white/light-grey boxes on charcoal pallets; dry ISO containers in orange tints; **reefers are white** with a dark fridge unit | Keeps cargo inside the palette while staying readable. White reefers make the Cold Chain department obvious at a glance. |
+| Container handling | Trucks back up to dock doors; forklifts lift the container or pallet off the side of the truck and carry it to its slot. Containers use **heavy** forklifts (container handlers); pallets use **light** ones. | Readable from an isometric view, and the forklift never has to vanish inside a building. |
+| Truck waiting area | Six stalls in the south-east corner of the yard, used while a truck waits for a free dock | Fills the empty apron and gives the WAITING status somewhere to be. |
+| Neighbourhood | Low white blocks and white low-poly trees outside the fence | Context without stealing attention; there's no green, so the palette stays white/black/orange. |
 
-## Yard layout (top view, approx. 140 × 100 m)
+## Campus layout (top view, approx. 200 × 110 m)
 
 ```
- road ═══════════════════════════════════════════════  (north edge, trucks enter/leave here)
-        ║gate
- ┌──────╨──────────── fence ───────────────────────┐
- │  truck queue lane                                 │
- │  ┌──────── WAREHOUSE (sawtooth roof) ────────┐    │
- │  │                                            │    │
- │  └─D1──D2──D3──D4──D5──D6──────────────────────┘    │   D = dock doors (south face)
- │      apron / truck manoeuvring area                  │
- │  [Zone A]  [Zone B]  [Zone C]  [Zone D]  forklift bay│   container stacks, up to 3 high
- └─────────────────────────── fence ───────────────────┘
+ road ════════════════════════════════════════════════════════════════  (trucks enter/leave here)
+          ║gate
+ ┌────────╨─────────────────────── fence ─────────────────────────────┐
+ │  internal yard road (east–west) ─────────────────────────────────── │
+ │  ┌─ DRY STORAGE ─────────┐  ┌─ COLD CHAIN ──┐  ┌─ CROSS-DOCK ────┐ │
+ │  │ sawtooth roof          │  │ flat roof,    │  │ open canopy     │ │
+ │  └─D1──D2──D3──D4─────────┘  └─C1──C2────────┘  └─X1──X2──X3──────┘ │
+ │     apron                       apron              apron            │
+ │  [Zone A] [Zone B]             [Zone R]           [Zone X]   forklift bay
+ └──────────────────────────────── fence ──────────────────────────────┘
    trees around the fence, office blocks outside
 ```
+
+- The **Dry Storage** department holds 20/40 ft dry containers in zones A and B.
+- **Cold Chain** holds reefer containers in zone R.
+- **Cross-Dock** holds pallets in zone X (fast turnover).
 
 - **Slots**: id `Z-BB-TT` = zone, bay, tier (e.g. `A-01-03` is zone A, bay 1, tier 3). Each zone is a grid of bays; each bay stacks up to 3 tiers. Every slot has a fixed 3D position, which is stored in the DB and computed from one layout function in `packages/shared` so the server and client agree.
 - **Waypoint graph** (shared): road-in → gate → queue → dock-approach(n) → dock(n); and forklift lanes dock(n) ↔ zone aisle ↔ bay. Movements are paths through this graph.
@@ -67,7 +74,7 @@ apps/web          React + Vite + TS + Tailwind, R3F + drei, Zustand
 
 `npm run dev`, open the app, check the console has no errors, take a screenshot with headless Chromium (Playwright) and look at it, and for phase 6 check the FPS with a 200+ container seed (`SEED_CONTAINERS=240`).
 
-## Open questions for the user
+## Resolved questions
 
-- Is the name **Yardline** OK, or should it carry a specific brand?
-- Single yard (as planned) or the reference's multi-site switcher?
+- Name: **Yardline**, no agency branding.
+- Scope: one warehouse with **departments** (3 now, expandable). This is not a set of multiple sites.

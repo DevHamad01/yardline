@@ -6,3 +6,4 @@ dist/
 # reference material (large, kept locally)
 *.mp4
 ref/
+.vite/

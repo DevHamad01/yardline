@@ -1,0 +1,14 @@
+{
+  "name": "yardline",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @yardline/web",
+    "build": "npm run build -w @yardline/web",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
