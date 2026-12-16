@@ -96,4 +96,4 @@ In development, the browser console has `__yard`:
 
 - `package.json` lists `allowScripts` for Prisma and esbuild so their install scripts run under npm's script allow-list.
 - `npm audit` currently flags the `effect` package, which Prisma's config loader depends on. It runs only on the server at start-up and never reaches the browser bundle. Updating Prisma should clear it once a fixed release is out.
-- Docs: [docs/REFERENCE_NOTES.md](docs/REFERENCE_NOTES.md) (what the reference video shows) and [docs/PLAN.md](docs/PLAN.md) (decisions and phases).
+- Docs: [docs/REFERENCE_NOTES.md](docs/REFERENCE_NOTES.md) (what the reference video shows), [docs/PLAN.md](docs/PLAN.md) (decisions and phases) and [docs/ROADMAP.md](docs/ROADMAP.md) (ideas for later).
