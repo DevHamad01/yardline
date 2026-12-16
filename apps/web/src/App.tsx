@@ -3,6 +3,7 @@ import { Scene } from './scene/Scene';
 import { TopBar } from './ui/TopBar';
 import { ViewControls } from './ui/ViewControls';
 import { LoadingScreen } from './ui/LoadingScreen';
+import { DetailPanel } from './ui/detail/DetailPanel';
 import { useWorld } from './store/world';
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
       </div>
       <TopBar />
       <ViewControls />
+      <DetailPanel />
       <LoadingScreen />
     </div>
   );

@@ -1,7 +1,8 @@
-import { Suspense } from 'react';
+import { Suspense, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
-import { EffectComposer, N8AO, SMAA } from '@react-three/postprocessing';
+import { EffectComposer, N8AO, Outline, SMAA, Selection } from '@react-three/postprocessing';
+import { KernelSize } from 'postprocessing';
 import { palette } from '@yardline/shared';
 import { CameraRig, ISO_OFFSET } from './CameraRig';
 import { Environment } from './Environment';
@@ -9,6 +10,11 @@ import { Buildings } from './Buildings';
 import { StoredCargo } from './StoredCargo';
 import { Trucks } from './Trucks';
 import { Forklifts } from './Forklifts';
+import { HitAreas } from './HitAreas';
+import { SelectionMarker } from './SelectionMarker';
+import { useSelection } from '../store/selection';
+import { CLICK_TOLERANCE_PX } from './useEntityEvents';
+import { installDevtools } from '../lib/devtools';
 
 const params = new URLSearchParams(location.search);
 const AO = params.get('ao') !== '0';
@@ -42,34 +48,47 @@ function Yard() {
     <group>
       <Environment />
       <Buildings />
+      <HitAreas />
       <StoredCargo />
       <Trucks />
       <Forklifts />
+      <SelectionMarker />
     </group>
   );
 }
 
 export function Scene() {
+  const down = useRef<{ x: number; y: number } | null>(null);
   return (
     <Canvas
       orthographic
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 2]}
       camera={{ position: [ISO_OFFSET.x, ISO_OFFSET.y, ISO_OFFSET.z], zoom: 4.6, near: 1, far: 2000 }}
-      gl={{ antialias: !AO, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.0, powerPreference: 'high-performance' }}
-      onCreated={({ gl }) => gl.setClearColor(palette.paper)}
+      gl={{ antialias: false, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.0, powerPreference: 'high-performance' }}
+      onCreated={(state) => {
+        state.gl.setClearColor(palette.paper);
+        installDevtools(state);
+      }}
+      onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY })}
+      onPointerMissed={(e) => {
+        const d = down.current;
+        // a click on empty ground clears the selection; a drag (pan) does not
+        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= CLICK_TOLERANCE_PX) useSelection.getState().select(null);
+      }}
     >
       <Lights />
-      <Suspense fallback={null}>
-        <Yard />
-      </Suspense>
-      <CameraRig />
-      {AO && (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
-          <N8AO aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#1a1a1a" halfRes />
+      <Selection>
+        <Suspense fallback={null}>
+          <Yard />
+        </Suspense>
+        <EffectComposer multisampling={0} enableNormalPass={false} autoClear={false}>
+          {AO ? <N8AO aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#1a1a1a" halfRes /> : <></>}
+          <Outline visibleEdgeColor={0xff6a00} hiddenEdgeColor={0xd94f00} edgeStrength={14} blur kernelSize={KernelSize.VERY_SMALL} xRay />
           <SMAA />
         </EffectComposer>
-      )}
+      </Selection>
+      <CameraRig />
     </Canvas>
   );
 }

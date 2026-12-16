@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { CameraControls } from '@react-three/drei';
 import CameraControlsImpl from 'camera-controls';
 import { DEPARTMENT_BY_ID, departmentFocus } from '@yardline/shared';
-import { HOME, useUi } from '../store/ui';
+import { HOME, PANEL_OFFSET_PX, useUi } from '../store/ui';
+import { useSelection } from '../store/selection';
+import { locate } from '../lib/locate';
 
 /** Isometric-style direction: camera sits north-east of the target, ~39° above the ground. */
 export const ISO_OFFSET = new THREE.Vector3(1, 1.15, -1).normalize().multiplyScalar(400);
@@ -11,6 +13,8 @@ const AZIMUTH = Math.atan2(ISO_OFFSET.x, ISO_OFFSET.z);
 const POLAR = Math.acos(ISO_OFFSET.y / ISO_OFFSET.length());
 
 const { ACTION } = CameraControlsImpl;
+/** screen-right direction projected on the ground */
+const SCREEN_RIGHT = new THREE.Vector3(0, 1, 0).cross(ISO_OFFSET.clone().negate()).setY(0).normalize().negate();
 
 export function CameraRig() {
   const ref = useRef<CameraControls>(null);
@@ -30,9 +34,23 @@ export function CameraRig() {
   useEffect(() => {
     if (!focus || !ref.current) return;
     const c = ref.current;
-    c.setLookAt(focus.x + ISO_OFFSET.x, focus.y + ISO_OFFSET.y, focus.z + ISO_OFFSET.z, focus.x, focus.y, focus.z, true);
-    if (focus.zoom) c.zoomTo(focus.zoom, true);
+    const zoom = focus.zoom ?? Math.max(c.camera.zoom, focus.minZoom ?? 0);
+    // shift the look-at point right so the object lands left of centre, clear of the panel
+    const shift = SCREEN_RIGHT.clone().multiplyScalar((focus.offsetPx ?? 0) / zoom);
+    const tx = focus.x + shift.x;
+    const tz = focus.z + shift.z;
+    c.setLookAt(tx + ISO_OFFSET.x, focus.y + ISO_OFFSET.y, tz + ISO_OFFSET.z, tx, focus.y, tz, true);
+    if (zoom !== c.camera.zoom) c.zoomTo(zoom, true);
   }, [focus]);
+
+  // selecting something eases the camera to it
+  const selected = useSelection((s) => s.selected);
+  const focusOn = useUi((s) => s.focusOn);
+  useEffect(() => {
+    if (!selected) return;
+    const p = locate(selected);
+    if (p) focusOn({ x: p.x, y: 0, z: p.z }, { minZoom: selected.kind === 'container' || selected.kind === 'slot' ? 11 : 9, offsetPx: PANEL_OFFSET_PX });
+  }, [selected, focusOn]);
 
   useEffect(() => {
     if (!zoomRequest || !ref.current) return;
