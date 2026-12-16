@@ -163,6 +163,8 @@ export interface Snapshot {
   movements: Movement[];
   /** latest motion per vehicle (may already be finished: its end pose is where the vehicle is) */
   motions: Motion[];
+  /** sequence number of the last live event included in this snapshot */
+  seq: number;
   serverTime: string;
   /** server clock, epoch ms: motions are timed against it */
   serverNow: number;

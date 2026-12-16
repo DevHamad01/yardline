@@ -4,8 +4,10 @@ import { Server as IOServer } from 'socket.io';
 import { prisma } from './db.ts';
 import { seedDatabase } from './seed/seed.ts';
 import { getContainerDetail, getSnapshot, getTruckDetail } from './snapshot.ts';
+import { Simulator } from './sim/simulator.ts';
 
 const PORT = Number(process.env.PORT ?? 4000);
+let sim: Simulator | null = null;
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info', transport: undefined } });
 await app.register(cors, { origin: true });
@@ -17,7 +19,7 @@ if ((await prisma.department.count()) === 0) {
 }
 
 app.get('/api/health', async () => ({ ok: true, time: new Date().toISOString() }));
-app.get('/api/state', async () => getSnapshot(prisma));
+app.get('/api/state', async () => getSnapshot(prisma, sim?.motionList() ?? [], sim?.lastSeq ?? 0));
 app.get<{ Params: { id: string } }>('/api/containers/:id', async (req, reply) => {
   const detail = await getContainerDetail(prisma, decodeURIComponent(req.params.id));
   return detail ?? reply.code(404).send({ error: 'Container not found' });
@@ -34,7 +36,14 @@ io.on('connection', (socket) => {
   app.log.info({ id: socket.id }, 'client connected');
 });
 
+// The simulator keeps the yard moving. SIM=0 turns it off (static data only).
+if (process.env.SIM !== '0') {
+  sim = new Simulator(prisma, io, app.log);
+  await sim.start();
+}
+
 const shutdown = async () => {
+  sim?.stop();
   io.close();
   await app.close();
   await prisma.$disconnect();

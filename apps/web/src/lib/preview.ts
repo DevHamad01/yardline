@@ -31,9 +31,9 @@ import {
 import { useWorld } from '../store/world';
 import { serverNow } from './clock';
 
-let seq = 1_000_000;
 const emit = (patch: StatePatch, motions: Motion[]) => {
-  const e: LiveEvent = { seq: ++seq, serverNow: serverNow(), movement: null, patch, motions };
+  // same seq as the store: previews must not disturb live event ordering
+  const e: LiveEvent = { seq: useWorld.getState().seq, serverNow: serverNow(), movement: null, patch, motions };
   useWorld.getState().applyEvent(e);
 };
 const at = (t: number, fn: () => void) => setTimeout(fn, Math.max(0, t - serverNow()));

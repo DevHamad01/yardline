@@ -26,8 +26,10 @@ export interface WorldState {
   movements: Movement[];
   /** latest motion per vehicle, keyed by motionKey() */
   motions: Record<string, Motion>;
-  /** bumps on every live event (stats, feeds) */
+  /** sequence number of the last live event applied */
   seq: number;
+  /** live connection to the simulator */
+  connection: 'connecting' | 'live' | 'offline';
   serverTime: string | null;
   load: () => Promise<void>;
   applySnapshot: (s: Snapshot) => void;
@@ -77,6 +79,7 @@ export const useWorld = create<WorldState>((set, get) => ({
   movements: [],
   motions: {},
   seq: 0,
+  connection: 'connecting',
   serverTime: null,
   load: async () => {
     if (get().status === 'loading') return;
@@ -105,6 +108,7 @@ export const useWorld = create<WorldState>((set, get) => ({
       shipmentByContainer,
       movements: s.movements,
       motions: Object.fromEntries(s.motions.map((m) => [motionKey(m.entityKind, m.entityId), m])),
+      seq: s.seq,
       serverTime: s.serverTime,
     });
     s.motions.forEach(scheduleExpiry);

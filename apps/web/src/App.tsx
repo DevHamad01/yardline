@@ -4,13 +4,12 @@ import { TopBar } from './ui/TopBar';
 import { ViewControls } from './ui/ViewControls';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { DetailPanel } from './ui/detail/DetailPanel';
-import { useWorld } from './store/world';
+import { connectLive } from './lib/live';
 
 export function App() {
-  const load = useWorld((s) => s.load);
   useEffect(() => {
-    load();
-  }, [load]);
+    connectLive();
+  }, []);
   return (
     <div className="relative h-full w-full">
       <div className="absolute inset-0">

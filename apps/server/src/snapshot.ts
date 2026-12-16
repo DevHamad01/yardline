@@ -77,6 +77,13 @@ export const toShipment = (s: Record<string, unknown>): Shipment => ({
   deliveredAt: iso(s.deliveredAt as Date | null),
 });
 
+export const toDock = (d: { id: string; label: string; departmentId: string; truck: { id: string } | null }) => ({
+  id: d.id,
+  label: d.label,
+  departmentId: d.departmentId,
+  truckId: d.truck?.id ?? null,
+});
+
 export const toMovement = (m: Record<string, unknown>): Movement => ({
   id: m.id as number,
   entityKind: m.entityKind as Movement['entityKind'],
@@ -91,7 +98,7 @@ export const toMovement = (m: Record<string, unknown>): Movement => ({
 });
 
 /** Everything the client needs to render the yard as it is right now. */
-export async function getSnapshot(prisma: Db, motions: Motion[] = []): Promise<Snapshot> {
+export async function getSnapshot(prisma: Db, motions: Motion[] = [], seq = 0): Promise<Snapshot> {
   const [departments, zones, docks, containers, trucks, drivers, forklifts, shipments, movements] = await Promise.all([
     prisma.department.findMany(),
     prisma.zone.findMany(),
@@ -107,7 +114,7 @@ export async function getSnapshot(prisma: Db, motions: Motion[] = []): Promise<S
   return {
     departments: departments.map((d) => ({ id: d.id, name: d.name })),
     zones: zones.map((z) => ({ id: z.id, name: z.name, departmentId: z.departmentId })),
-    docks: docks.map((d) => ({ id: d.id, label: d.label, departmentId: d.departmentId, truckId: d.truck?.id ?? null })),
+    docks: docks.map(toDock),
     containers: containers.map(toContainer),
     trucks: trucks.map(toTruck),
     drivers: drivers.map(toDriver),
@@ -115,6 +122,7 @@ export async function getSnapshot(prisma: Db, motions: Motion[] = []): Promise<S
     shipments: shipments.map(toShipment),
     movements: movements.map(toMovement),
     motions,
+    seq,
     serverTime: new Date().toISOString(),
     serverNow: Date.now(),
   };

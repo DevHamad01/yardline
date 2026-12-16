@@ -130,9 +130,9 @@ export async function seedDatabase(prisma: Db, opts: { containers?: number } = {
     { id: 'TRK-02', company: 'Polar Cold Chain', type: 'CONTAINER_CHASSIS', status: 'UNLOADING', dockId: 'C1', progress: 0.6, origin: 'Port Qasim, PK', destination: 'Yardline Hub' },
     { id: 'TRK-03', company: 'Swift Crossdock Lines', type: 'BOX_TRUCK', status: 'LOADING', dockId: 'X2', progress: 0.5, origin: 'Yardline Hub', destination: 'Islamabad, PK' },
     { id: 'TRK-04', company: 'Northline Freight', type: 'CONTAINER_CHASSIS', status: 'WAITING', stallId: 'P1', origin: 'Gwadar, PK', destination: 'Yardline Hub' },
-    { id: 'TRK-05', company: 'Meridian Cargo', type: 'CONTAINER_CHASSIS', status: 'EN_ROUTE', etaMin: 6, origin: 'Jebel Ali, AE', destination: 'Yardline Hub' },
-    { id: 'TRK-06', company: 'Swift Crossdock Lines', type: 'BOX_TRUCK', status: 'EN_ROUTE', etaMin: 14, origin: 'Lahore, PK', destination: 'Yardline Hub' },
-    { id: 'TRK-07', company: 'Harbor Express Logistics', type: 'CONTAINER_CHASSIS', status: 'EN_ROUTE', etaMin: 9, origin: 'Faisalabad, PK', destination: 'Yardline Hub' },
+    { id: 'TRK-05', company: 'Meridian Cargo', type: 'CONTAINER_CHASSIS', status: 'EN_ROUTE', etaMin: 1, origin: 'Jebel Ali, AE', destination: 'Yardline Hub' },
+    { id: 'TRK-06', company: 'Swift Crossdock Lines', type: 'BOX_TRUCK', status: 'EN_ROUTE', etaMin: 4, origin: 'Lahore, PK', destination: 'Yardline Hub' },
+    { id: 'TRK-07', company: 'Harbor Express Logistics', type: 'CONTAINER_CHASSIS', status: 'EN_ROUTE', etaMin: 2.5, origin: 'Faisalabad, PK', destination: 'Lahore, PK' },
     { id: 'TRK-08', company: 'Polar Cold Chain', type: 'CONTAINER_CHASSIS', status: 'GONE', origin: 'Yardline Hub', destination: 'Dubai, AE' },
   ];
   const usedPlates = new Set<string>();
