@@ -1,0 +1,51 @@
+import { ZONES } from '@yardline/shared';
+import { FILTER_STATUS_LABEL, filterActive, useFilterMatches } from '../lib/filter';
+import { useUi, type CargoFilterStatus } from '../store/ui';
+import { useWorld } from '../store/world';
+
+function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
+  return (
+    <button
+      title={title}
+      onClick={onClick}
+      className={`h-7 rounded-lg px-2.5 text-[12px] font-medium transition-colors ${on ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 hover:text-ink'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Highlight stored cargo by status or zone; everything else fades to grey in the scene. */
+export function FilterBar() {
+  const ready = useWorld((s) => s.status === 'ready');
+  const filter = useUi((s) => s.filter);
+  const toggleStatus = useUi((s) => s.toggleStatus);
+  const toggleZone = useUi((s) => s.toggleZone);
+  const clear = useUi((s) => s.clearFilter);
+  const matches = useFilterMatches();
+  if (!ready) return null;
+  return (
+    <div className="card pointer-events-auto absolute top-[212px] left-5 z-10 flex items-center gap-1.5 px-2 py-2">
+      <span className="px-1.5 text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Highlight</span>
+      {(Object.keys(FILTER_STATUS_LABEL) as CargoFilterStatus[]).map((s) => (
+        <Chip key={s} on={filter.statuses.includes(s)} onClick={() => toggleStatus(s)}>
+          {FILTER_STATUS_LABEL[s]}
+        </Chip>
+      ))}
+      <span className="mx-1 h-4 w-px bg-black/10" />
+      {ZONES.map((z) => (
+        <Chip key={z.id} on={filter.zones.includes(z.id)} onClick={() => toggleZone(z.id)} title={z.name}>
+          Zone {z.id}
+        </Chip>
+      ))}
+      {filterActive(filter) && (
+        <>
+          <span className="ml-1 rounded-md bg-ink px-2 py-1 text-[11px] font-semibold text-white tabular-nums">{matches?.size ?? 0} match</span>
+          <button onClick={clear} className="h-7 rounded-lg px-2 text-[12px] font-medium text-neutral-500 hover:text-ink">
+            Clear
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

@@ -6,6 +6,10 @@ import { useSelection } from '../store/selection';
 import { colorOf, isReefer, sizeOf } from '../lib/poses';
 import { CargoInstances, type CargoItem } from './CargoInstances';
 import { CLICK_TOLERANCE_PX } from './useEntityEvents';
+import { useFilterMatches } from '../lib/filter';
+
+/** colour of stored cargo that doesn't match the active filter */
+const FADED = '#E2E2DE';
 
 /** Every container/pallet that is in a slot, rendered at that slot's position. */
 export function StoredCargo() {
@@ -13,6 +17,7 @@ export function StoredCargo() {
   const setHovered = useSelection((s) => s.setHovered);
   const clearHovered = useSelection((s) => s.clearHovered);
   const select = useSelection((s) => s.select);
+  const matches = useFilterMatches();
 
   const items = useMemo<CargoItem[]>(() => {
     const out: CargoItem[] = [];
@@ -20,10 +25,10 @@ export function StoredCargo() {
       if (!c.slotId) continue;
       const slot = SLOT_BY_ID.get(c.slotId);
       if (!slot) continue;
-      out.push({ id: c.id, size: sizeOf(c), reefer: isReefer(c), x: slot.position.x, y: slot.position.y, z: slot.position.z, color: colorOf(c) });
+      out.push({ id: c.id, size: sizeOf(c), reefer: isReefer(c), x: slot.position.x, y: slot.position.y, z: slot.position.z, color: matches && !matches.has(c.id) ? FADED : colorOf(c) });
     }
     return out;
-  }, [containers]);
+  }, [containers, matches]);
 
   return (
     <>

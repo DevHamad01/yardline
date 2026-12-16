@@ -26,7 +26,10 @@ export function CameraRig() {
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    c.setLookAt(HOME.x + ISO_OFFSET.x, ISO_OFFSET.y, HOME.z + ISO_OFFSET.z, HOME.x, 0, HOME.z, false);
+    const shift = SCREEN_RIGHT.clone().multiplyScalar(HOME.offsetPx / HOME.zoom);
+    const hx = HOME.x + shift.x;
+    const hz = HOME.z + shift.z;
+    c.setLookAt(hx + ISO_OFFSET.x, ISO_OFFSET.y, hz + ISO_OFFSET.z, hx, 0, hz, false);
     c.zoomTo(HOME.zoom, false);
     c.setBoundary(new THREE.Box3(new THREE.Vector3(-150, -5, -110), new THREE.Vector3(150, 20, 70)));
   }, []);
@@ -64,8 +67,10 @@ export function CameraRig() {
     if (!c) return;
     if (department === 'all' || !DEPARTMENT_BY_ID.has(department)) return;
     const p = departmentFocus(department);
-    c.setLookAt(p.x + ISO_OFFSET.x, ISO_OFFSET.y, p.z + ISO_OFFSET.z, p.x, 0, p.z, true);
-    c.zoomTo(department === 'cold' ? 9 : 7.5, true);
+    const zoom = department === 'cold' ? 9 : 7.5;
+    const shift = SCREEN_RIGHT.clone().multiplyScalar(PANEL_OFFSET_PX / zoom);
+    c.setLookAt(p.x + shift.x + ISO_OFFSET.x, ISO_OFFSET.y, p.z + shift.z + ISO_OFFSET.z, p.x + shift.x, 0, p.z + shift.z, true);
+    c.zoomTo(zoom, true);
   }, [department]);
 
   return (

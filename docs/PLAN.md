@@ -77,6 +77,16 @@ apps/web          React + Vite + TS + Tailwind, R3F + drei, Zustand
 
 `npm run dev`, open the app, check the console has no errors, take a screenshot with headless Chromium (Playwright) and look at it, and for phase 6 check the FPS with a 200+ container seed (`SEED_CONTAINERS=240`).
 
+## Phase 6 notes
+
+- **Stats cards:** in storage (items and slot fill), trucks on site (docks busy, trucks en route) and on-time arrivals (arrived within 30 minutes of the booked time). All three follow the department tabs.
+- **Highlight filter:** status and zone chips grey out non-matching cargo in the instanced meshes, so filtering costs no extra draw calls.
+- **Search:** containers, trucks, drivers, forklifts, docks and bays. Choosing a result selects it, and selection drives the camera.
+- **Right panel:** the live activity feed when nothing is selected, the detail view otherwise. This keeps one panel and one place to look.
+- **Bottom bar:** shipment timeline for a container, trip steps for a truck, and dock occupancy otherwise.
+- **Performance:** with 257 stored containers the frame draws about 450 calls (it was 1,079) and about 258k triangles, including shadow and ambient-occlusion passes. Stored cargo is instanced (4 calls). Static scenery and truck bodies are merged per material at load by `StaticMerge`. Headless test browsers render on the CPU, so the 60 fps target has to be checked on a real GPU.
+- **Database resets:** `npm run db:seed` clears and reseeds the data without touching the schema. Prisma refuses `db push --force-reset` from an automated agent without the user's consent, so `npm run db:reset` is for a person to run after a schema change.
+
 ## Resolved questions
 
 - Name: **Yardline**, no agency branding.

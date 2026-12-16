@@ -436,7 +436,11 @@ export class Simulator {
     const total = this.jobTotals.get(truckId);
     let left = 0;
     if (t.status === 'UNLOADING') left = await this.db.container.count({ where: { truckId, status: 'UNLOADING' } });
-    else left = await this.db.container.count({ where: { slotId: { not: null }, shipments: { some: { outboundTruckId: truckId, actualDeparture: null } } } });
+    // loading: everything booked for this truck that isn't on it yet (still stacked or on the forks)
+    else
+      left = await this.db.container.count({
+        where: { shipments: { some: { outboundTruckId: truckId, actualDeparture: null } }, OR: [{ truckId: null }, { truckId: { not: truckId } }] },
+      });
     const denom = Math.max(total ?? 0, left, 1);
     await this.db.truck.update({ where: { id: truckId }, data: { progress: Math.min(1, 1 - left / denom) } });
   }
@@ -509,7 +513,7 @@ export class Simulator {
       const row = await newInboundContainer(this.db, type, plan.origin, t.id, this.r);
       await this.db.container.create({ data: row });
       await this.db.shipment.create({
-        data: { id: `SHP-${Date.now().toString(36).toUpperCase()}${created.length}`, containerId: row.id, inboundTruckId: t.id, origin: row.origin, destination: row.destination, plannedArrival: eta },
+        data: { id: await this.newShipmentId(), containerId: row.id, inboundTruckId: t.id, origin: row.origin, destination: row.destination, plannedArrival: eta },
       });
       created.push(row.id);
     }
@@ -530,6 +534,13 @@ export class Simulator {
     });
     for (const id of created)
       await this.emit({ movement: { entityKind: 'container', entityId: id, type: 'CONTAINER_EXPECTED', from: plan.origin, to: 'Yardline Hub', message: `${id} booked from ${plan.origin} on ${t.plateNumber}`, containerId: id, truckId: t.id } });
+  }
+
+  /** Next shipment number after the highest in use (SHP-240100, SHP-240101, ...). */
+  private async newShipmentId() {
+    const rows = await this.db.shipment.findMany({ select: { id: true } });
+    const max = rows.reduce((m, r) => Math.max(m, Number(r.id.replace(/\D/g, '')) || 0), 240000);
+    return `SHP-${max + 1}`;
   }
 
   // ---- forklift jobs ---------------------------------------------------------------------------
@@ -714,6 +725,7 @@ export class Simulator {
     await this.db.forklift.update({ where: { id: f.id }, data: { status: 'RETURNING', containerId: null, battery: Math.max(0, f.battery - this.r.int(2, 5) / 100) } });
     await this.db.container.update({ where: { id: job.containerId }, data: { truckId: job.truckId } });
     this.working.delete(f.id);
+    await this.updateProgress(job.truckId);
     const b = forkliftBuilder(kind, prev.end);
     leaveTruck(b, tj, false);
     const m3 = this.motion(b, 'forklift', f.id);
@@ -722,6 +734,7 @@ export class Simulator {
       movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_LOADED', from: f.code, to: plate, message: `${job.containerId} loaded onto ${plate} at ${job.dockId}`, containerId: job.containerId, truckId: job.truckId },
       containers: [job.containerId],
       forklifts: [f.id],
+      trucks: [job.truckId],
       motions: [m3],
     });
     this.later(m3.durationMs, () => this.afterJob(f.id));

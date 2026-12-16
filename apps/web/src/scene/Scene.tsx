@@ -7,6 +7,7 @@ import { palette } from '@yardline/shared';
 import { CameraRig, ISO_OFFSET } from './CameraRig';
 import { Environment } from './Environment';
 import { Buildings } from './Buildings';
+import { StaticMerge } from './StaticMerge';
 import { StoredCargo } from './StoredCargo';
 import { Trucks } from './Trucks';
 import { Forklifts } from './Forklifts';
@@ -46,8 +47,11 @@ function Lights() {
 function Yard() {
   return (
     <group>
-      <Environment />
-      <Buildings />
+      {/* static scenery is batched into a few draw calls */}
+      <StaticMerge>
+        <Environment />
+        <Buildings />
+      </StaticMerge>
       <HitAreas />
       <StoredCargo />
       <Trucks />

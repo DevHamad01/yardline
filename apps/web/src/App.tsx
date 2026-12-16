@@ -4,6 +4,9 @@ import { TopBar } from './ui/TopBar';
 import { ViewControls } from './ui/ViewControls';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { DetailPanel } from './ui/detail/DetailPanel';
+import { StatCards } from './ui/StatCards';
+import { FilterBar } from './ui/FilterBar';
+import { BottomBar } from './ui/BottomBar';
 import { connectLive } from './lib/live';
 
 export function App() {
@@ -16,6 +19,9 @@ export function App() {
         <Scene />
       </div>
       <TopBar />
+      <StatCards />
+      <FilterBar />
+      <BottomBar />
       <ViewControls />
       <DetailPanel />
       <LoadingScreen />

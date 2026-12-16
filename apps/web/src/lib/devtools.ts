@@ -17,6 +17,8 @@ export function installDevtools(state: RootState) {
     locate,
     preview: runPreview,
     zoom: () => state.get().camera.zoom,
+    gl: () => state.get().gl,
+    scene: () => state.get().scene,
     project(x: number, y: number, z: number) {
       const { camera, size } = state.get();
       v.set(x, y, z).project(camera);

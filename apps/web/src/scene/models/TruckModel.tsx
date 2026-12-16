@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CARGO_DIMS, CHASSIS_CARGO_FRONT, CHASSIS_DECK_Y, TRUCK_LENGTH, type ContainerSize, type TruckType } from '@yardline/shared';
 import { containerGeometry } from './geometry';
 import { mats } from './materials';
+import { StaticMerge } from '../StaticMerge';
 
 /**
  * Truck built from primitives. Local frame: forward = +Z, length TRUCK_LENGTH, origin at
@@ -46,8 +47,9 @@ export function TruckModel({ type, cargo, accent = mats.orange }: TruckModelProp
     [cargo?.color],
   );
 
+  // the body never changes, so it is batched into a few draw calls; the cargo mesh comes and goes
   return (
-    <group>
+    <StaticMerge key={type}>
       {/* chassis rails */}
       <mesh material={mats.charcoal} position={[0, 0.95, -0.4]} castShadow>
         <boxGeometry args={[1.1, 0.32, L - 1.4]} />
@@ -118,6 +120,7 @@ export function TruckModel({ type, cargo, accent = mats.orange }: TruckModelProp
               // container front sits just behind the cab; a 40ft box overhangs the rear like a real chassis
               position={[0, CHASSIS_DECK_Y + CARGO_DIMS[cargo.size].h / 2, CHASSIS_CARGO_FRONT - CARGO_DIMS[cargo.size].l / 2]}
               rotation={[0, Math.PI / 2, 0]}
+              userData={{ noMerge: true }}
               castShadow
               receiveShadow
             />
@@ -129,6 +132,6 @@ export function TruckModel({ type, cargo, accent = mats.orange }: TruckModelProp
       <Wheel z={-L / 2 + 3.4} />
       <Wheel z={-L / 2 + 2.2} />
       <Wheel z={-L / 2 + 1.0} />
-    </group>
+    </StaticMerge>
   );
 }
