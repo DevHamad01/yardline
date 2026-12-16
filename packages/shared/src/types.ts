@@ -101,6 +101,7 @@ export interface Truck {
   status: TruckStatus;
   eta: string | null;
   dockId: string | null;
+  stallId: string | null;
   driverId: string;
   origin: string;
   destination: string;
@@ -136,20 +137,22 @@ export interface Shipment {
 export type EntityKind = 'container' | 'truck' | 'dock' | 'slot' | 'forklift';
 
 export interface Movement {
-  id: string;
+  id: number;
   entityKind: EntityKind;
   entityId: string;
   type: string; // e.g. TRUCK_ARRIVED, CONTAINER_STORED
   from: string | null;
   to: string | null;
   message: string;
+  containerId: string | null;
+  truckId: string | null;
   at: string;
 }
 
+/** Full state of the yard. Slot positions come from the shared layout; occupancy from containers[].slotId. */
 export interface Snapshot {
   departments: Department[];
   zones: Zone[];
-  slots: Slot[];
   docks: Dock[];
   containers: Container[];
   trucks: Truck[];
@@ -158,4 +161,21 @@ export interface Snapshot {
   shipments: Shipment[];
   movements: Movement[];
   serverTime: string;
+}
+
+export interface ContainerDetail {
+  container: Container;
+  shipment: Shipment | null;
+  inboundTruck: (Truck & { driver: Driver }) | null;
+  outboundTruck: (Truck & { driver: Driver }) | null;
+  history: Movement[];
+}
+
+export interface TruckDetail {
+  truck: Truck;
+  driver: Driver;
+  cargo: Container[];
+  /** containers this truck is scheduled to collect */
+  pickups: Container[];
+  history: Movement[];
 }

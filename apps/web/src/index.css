@@ -27,3 +27,8 @@ body,
 .card {
   @apply rounded-2xl bg-white shadow-card ring-1 ring-black/5;
 }
+
+@keyframes loading {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

@@ -150,7 +150,20 @@ export const PARKING_STALLS = Array.from({ length: 6 }, (_, i) => ({
 }));
 export const PARKING_AREA = { minX: 72.5, maxX: 105, minZ: -50, maxZ: -30 };
 
-/** Forklift parking, east end of the campus */
+/**
+ * Standby spots for forklifts: in the gaps between dock bays of their department,
+ * plus the charging bay at the east end. Forklift N (seed order) owns FORKLIFT_HOMES[N].
+ */
+export const FORKLIFT_HOMES = [
+  { departmentId: 'dry', x: -79, z: -6, heading: Math.PI },
+  { departmentId: 'dry', x: -65, z: -6, heading: Math.PI },
+  { departmentId: 'cold', x: -1, z: -6, heading: Math.PI },
+  { departmentId: 'xdock', x: 48.5, z: -5, heading: Math.PI },
+  { departmentId: 'xdock', x: 65.5, z: -5, heading: Math.PI },
+  { departmentId: 'xdock', x: 93.6, z: -8, heading: Math.PI },
+];
+
+/** Forklift parking / charging, east end of the campus */
 export const FORKLIFT_BAY = { minX: 90, maxX: 104, minZ: -14, maxZ: -2 };
 
 const GAPS: Record<ContainerSize, { col: number; aisle: number; block: number }> = {

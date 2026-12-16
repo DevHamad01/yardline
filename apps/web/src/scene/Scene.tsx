@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from 'react';
+import { Suspense } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { EffectComposer, N8AO, SMAA } from '@react-three/postprocessing';
@@ -6,10 +6,9 @@ import { palette } from '@yardline/shared';
 import { CameraRig, ISO_OFFSET } from './CameraRig';
 import { Environment } from './Environment';
 import { Buildings } from './Buildings';
-import { CargoInstances } from './CargoInstances';
-import { TruckModel } from './models/TruckModel';
-import { ForkliftModel } from './models/ForkliftModel';
-import { sampleCargo, sampleForklifts, sampleTrucks } from '../lib/sampleScene';
+import { StoredCargo } from './StoredCargo';
+import { Trucks } from './Trucks';
+import { Forklifts } from './Forklifts';
 
 const params = new URLSearchParams(location.search);
 const AO = params.get('ao') !== '0';
@@ -39,22 +38,13 @@ function Lights() {
 }
 
 function Yard() {
-  const cargo = useMemo(() => sampleCargo(), []);
   return (
     <group>
       <Environment />
       <Buildings />
-      <CargoInstances items={cargo} />
-      {sampleTrucks.map((t) => (
-        <group key={t.id} position={[t.x, 0, t.z]} rotation={[0, t.heading, 0]}>
-          <TruckModel type={t.type} cargo={t.cargo} />
-        </group>
-      ))}
-      {sampleForklifts.map((f) => (
-        <group key={f.id} position={[f.x, 0, f.z]} rotation={[0, f.heading, 0]}>
-          <ForkliftModel kind={f.kind} lift={f.lift} load={f.load} />
-        </group>
-      ))}
+      <StoredCargo />
+      <Trucks />
+      <Forklifts />
     </group>
   );
 }

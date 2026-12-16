@@ -7,3 +7,4 @@ dist/
 *.mp4
 ref/
 .vite/
+apps/server/src/generated/

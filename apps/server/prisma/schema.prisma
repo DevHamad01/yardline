@@ -1,0 +1,156 @@
+// Yardline data model. Status/type fields are plain strings (validated by the shared
+// TypeScript unions) so the schema runs unchanged on SQLite and Postgres.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Department {
+  id         String      @id
+  name       String
+  zones      Zone[]
+  docks      Dock[]
+  forklifts  Forklift[]
+  containers Container[]
+}
+
+model Zone {
+  id           String     @id
+  name         String
+  size         String // 20ft | 40ft | pallet
+  reefer       Boolean    @default(false)
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  slots        Slot[]
+}
+
+model Slot {
+  id        String     @id // e.g. A-01-03 (zone-bay-tier)
+  zoneId    String
+  zone      Zone       @relation(fields: [zoneId], references: [id])
+  bay       Int
+  tier      Int
+  x         Float
+  y         Float
+  z         Float
+  container Container?
+
+  @@index([zoneId])
+}
+
+model Dock {
+  id           String     @id
+  label        String
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  truck        Truck?
+}
+
+model Driver {
+  id        String @id
+  name      String
+  phone     String
+  licenseId String @unique
+  truck     Truck?
+}
+
+model Truck {
+  id          String      @id
+  plateNumber String      @unique
+  company     String
+  type        String // CONTAINER_CHASSIS | BOX_TRUCK
+  status      String // EN_ROUTE | AT_GATE | WAITING | DOCKING | UNLOADING | LOADING | DEPARTING | GONE
+  origin      String
+  destination String
+  eta         DateTime?
+  progress    Float       @default(0)
+  stallId     String? // waiting-area stall (P1..P6) while WAITING
+  dockId      String?     @unique
+  dock        Dock?       @relation(fields: [dockId], references: [id])
+  driverId    String      @unique
+  driver      Driver      @relation(fields: [driverId], references: [id])
+  cargo       Container[] @relation("OnTruck")
+  inbound     Shipment[]  @relation("InboundTruck")
+  outbound    Shipment[]  @relation("OutboundTruck")
+  updatedAt   DateTime    @updatedAt
+}
+
+model Forklift {
+  id           String     @id
+  code         String     @unique
+  kind         String // HEAVY | LIGHT
+  operator     String
+  status       String // IDLE | TO_PICKUP | CARRYING | RETURNING | CHARGING
+  battery      Float      @default(1)
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  containerId  String?    @unique
+  container    Container? @relation("ForkliftLoad", fields: [containerId], references: [id])
+}
+
+model Container {
+  id           String     @id // ISO 6346 number, or PLT-xxxxxx for pallets
+  type         String
+  contents     String
+  weightKg     Int
+  customer     String
+  origin       String
+  destination  String
+  status       String // EXPECTED | ARRIVED | UNLOADING | STORED | LOADING | DISPATCHED | DELIVERED
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  slotId       String?    @unique
+  slot         Slot?      @relation(fields: [slotId], references: [id])
+  truckId      String?
+  truck        Truck?     @relation("OnTruck", fields: [truckId], references: [id])
+  forklift     Forklift?  @relation("ForkliftLoad")
+  shipments    Shipment[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([status])
+  @@index([truckId])
+}
+
+model Shipment {
+  id               String    @id
+  containerId      String
+  container        Container @relation(fields: [containerId], references: [id])
+  inboundTruckId   String?
+  inboundTruck     Truck?    @relation("InboundTruck", fields: [inboundTruckId], references: [id])
+  outboundTruckId  String?
+  outboundTruck    Truck?    @relation("OutboundTruck", fields: [outboundTruckId], references: [id])
+  origin           String
+  destination      String
+  plannedArrival   DateTime
+  actualArrival    DateTime?
+  plannedDeparture DateTime?
+  actualDeparture  DateTime?
+  deliveredAt      DateTime?
+
+  @@index([containerId])
+}
+
+// Append-only event log. Every simulator step writes one or more rows and pushes them to clients.
+model Movement {
+  id          Int      @id @default(autoincrement())
+  entityKind  String // container | truck | dock | slot | forklift
+  entityId    String
+  type        String // e.g. TRUCK_ARRIVED, CONTAINER_STORED
+  from        String?
+  to          String?
+  message     String
+  containerId String?
+  truckId     String?
+  at          DateTime @default(now())
+
+  @@index([entityId])
+  @@index([containerId])
+  @@index([truckId])
+  @@index([at])
+}

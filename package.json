@@ -7,8 +7,20 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @yardline/web",
+    "dev": "concurrently -k -n server,web -c \"#FF6A00,#9A9A96\" \"npm run dev -w @yardline/server\" \"npm run dev -w @yardline/web\"",
+    "dev:web": "npm run dev -w @yardline/web",
+    "dev:server": "npm run dev -w @yardline/server",
+    "db:reset": "npm run db:reset -w @yardline/server",
+    "db:seed": "npm run db:seed -w @yardline/server --",
     "build": "npm run build -w @yardline/web",
     "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }
