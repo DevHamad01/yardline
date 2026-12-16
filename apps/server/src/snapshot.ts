@@ -3,6 +3,7 @@ import type {
   ContainerDetail,
   Driver,
   Forklift,
+  Motion,
   Movement,
   Shipment,
   Snapshot,
@@ -90,7 +91,7 @@ export const toMovement = (m: Record<string, unknown>): Movement => ({
 });
 
 /** Everything the client needs to render the yard as it is right now. */
-export async function getSnapshot(prisma: Db): Promise<Snapshot> {
+export async function getSnapshot(prisma: Db, motions: Motion[] = []): Promise<Snapshot> {
   const [departments, zones, docks, containers, trucks, drivers, forklifts, shipments, movements] = await Promise.all([
     prisma.department.findMany(),
     prisma.zone.findMany(),
@@ -113,7 +114,9 @@ export async function getSnapshot(prisma: Db): Promise<Snapshot> {
     forklifts: forklifts.map(toForklift),
     shipments: shipments.map(toShipment),
     movements: movements.map(toMovement),
+    motions,
     serverTime: new Date().toISOString(),
+    serverNow: Date.now(),
   };
 }
 

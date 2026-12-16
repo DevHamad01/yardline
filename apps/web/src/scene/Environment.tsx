@@ -9,6 +9,7 @@ import {
   LANE_WIDTH,
   LANE_Z,
   PARKING_AREA,
+  PARKING_EXIT,
   PARKING_STALLS,
   ROAD_WIDTH,
   ROAD_Z,
@@ -95,9 +96,28 @@ function Roads() {
       <Decal x={ACCESS_X} z={ROAD_Z + ROAD_WIDTH / 2 + accessLen / 2} w={LANE_WIDTH} d={accessLen} y={0.025} color={palette.graphite} />
       <Decal x={ACCESS_X - LANE_WIDTH / 2 + laneLen / 2} z={LANE_Z} w={laneLen} d={LANE_WIDTH} y={0.026} color={palette.graphite} />
       <Instances geometry={dashGeo} material={dashMat} transforms={laneDashes} />
+      {/* drive-through exit from the truck waiting area: north of the stalls, then down beside zone X */}
+      <Decal
+        x={(PARKING_EXIT.x - EXIT_W / 2 + PARKING_AREA.maxX) / 2}
+        z={PARKING_EXIT.z}
+        w={PARKING_AREA.maxX - PARKING_EXIT.x + EXIT_W / 2}
+        d={EXIT_W}
+        y={0.027}
+        color={palette.graphite}
+      />
+      <Decal
+        x={PARKING_EXIT.x}
+        z={(PARKING_EXIT.z - EXIT_W / 2 + LANE_Z) / 2}
+        w={EXIT_W}
+        d={LANE_Z - PARKING_EXIT.z + EXIT_W / 2}
+        y={0.027}
+        color={palette.graphite}
+      />
     </group>
   );
 }
+
+const EXIT_W = 4.6;
 
 function ZonePads() {
   return (

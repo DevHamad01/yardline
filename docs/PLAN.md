@@ -18,6 +18,9 @@ A 3D warehouse yard you can watch live: stored containers in their slots, trucks
 | Container handling | Trucks back up to dock doors; forklifts lift the container or pallet off the side of the truck and carry it to its slot. Containers use **heavy** forklifts (container handlers); pallets use **light** ones. | Readable from an isometric view, and the forklift never has to vanish inside a building. |
 | Truck waiting area | Six stalls in the south-east corner of the yard, used while a truck waits for a free dock | Fills the empty apron and gives the WAITING status somewhere to be. |
 | Neighbourhood | Low white blocks and white low-poly trees outside the fence | Context without stealing attention; there's no green, so the palette stays white/black/orange. |
+| Container handlers | **Side loaders**: the heavy machines carry a container lengthwise and slide it sideways onto a truck or into a stack with a top-lift spreader. They drive along the storage aisles and never turn inside them. | A 7 m machine can't turn in a 5.5 m aisle; side-shifting keeps every move believable from above. |
+| Traffic | Vehicles keep left (as in Pakistan). Trucks reverse into docks from the yard lane. The waiting area is drive-through: in from the lane, out by a road along its north side and down beside zone X. | Trucks never need to turn on the spot, and the paths read like a real yard. |
+| Motion timing | The server builds every movement as a timed script (path + lift/boom steps) in shared code. Clients replay it against the server clock, so every browser shows the same frame and a page reload joins mid-move. | The scene always matches the database. Animation is only the transition between DB states. |
 
 ## Campus layout (top view, approx. 200 × 110 m)
 

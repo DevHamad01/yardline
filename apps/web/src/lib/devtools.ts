@@ -4,6 +4,7 @@ import { useSelection } from '../store/selection';
 import { useWorld } from '../store/world';
 import { useUi } from '../store/ui';
 import { locate } from './locate';
+import { runPreview } from './preview';
 
 /** Dev-only handle for automated checks: window.__yard.project(x, y, z) → screen px. */
 export function installDevtools(state: RootState) {
@@ -14,6 +15,7 @@ export function installDevtools(state: RootState) {
     selection: useSelection,
     ui: useUi,
     locate,
+    preview: runPreview,
     zoom: () => state.get().camera.zoom,
     project(x: number, y: number, z: number) {
       const { camera, size } = state.get();

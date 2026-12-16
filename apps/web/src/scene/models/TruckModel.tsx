@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { CARGO_DIMS, TRUCK_LENGTH, type ContainerSize, type TruckType } from '@yardline/shared';
+import { CARGO_DIMS, CHASSIS_CARGO_FRONT, CHASSIS_DECK_Y, TRUCK_LENGTH, type ContainerSize, type TruckType } from '@yardline/shared';
 import { containerGeometry } from './geometry';
 import { mats } from './materials';
 
@@ -116,7 +116,7 @@ export function TruckModel({ type, cargo, accent = mats.orange }: TruckModelProp
               geometry={cargoGeo}
               material={cargoMat}
               // container front sits just behind the cab; a 40ft box overhangs the rear like a real chassis
-              position={[0, 1.29 + CARGO_DIMS[cargo.size].h / 2, front - cabLen - 0.35 - CARGO_DIMS[cargo.size].l / 2]}
+              position={[0, CHASSIS_DECK_Y + CARGO_DIMS[cargo.size].h / 2, CHASSIS_CARGO_FRONT - CARGO_DIMS[cargo.size].l / 2]}
               rotation={[0, Math.PI / 2, 0]}
               castShadow
               receiveShadow

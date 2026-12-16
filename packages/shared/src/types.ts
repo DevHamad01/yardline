@@ -1,4 +1,5 @@
 import type { ContainerSize } from './layout.ts';
+import type { Motion } from './motion.ts';
 
 export const CONTAINER_STATUSES = [
   'EXPECTED',
@@ -160,7 +161,29 @@ export interface Snapshot {
   forklifts: Forklift[];
   shipments: Shipment[];
   movements: Movement[];
+  /** latest motion per vehicle (may already be finished: its end pose is where the vehicle is) */
+  motions: Motion[];
   serverTime: string;
+  /** server clock, epoch ms: motions are timed against it */
+  serverNow: number;
+}
+
+/** Entities changed by one live event: full rows, replacing what the client holds. */
+export interface StatePatch {
+  containers?: Container[];
+  trucks?: Truck[];
+  forklifts?: Forklift[];
+  docks?: Dock[];
+  shipments?: Shipment[];
+}
+
+/** One step of the yard simulation, pushed to clients over the socket ("yard:event"). */
+export interface LiveEvent {
+  seq: number;
+  serverNow: number;
+  movement: Movement | null;
+  patch: StatePatch;
+  motions: Motion[];
 }
 
 export interface ContainerDetail {
