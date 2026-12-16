@@ -1,0 +1,73 @@
+# Plan
+
+A 3D warehouse yard you can watch live: stored containers in their slots, trucks and forklifts moving, and click-for-details on everything. See [REFERENCE_NOTES.md](REFERENCE_NOTES.md) for what we took from the reference video.
+
+## Decisions (defaults; change any of them before the phase that uses it)
+
+| Topic | Decision | Why |
+|---|---|---|
+| Product name | **Yardline** (placeholder) | The reference's name and logo belong to its author; we only borrow the layout and behaviour. Easy to rename in one place. |
+| Sites | **One yard** | The reference switches between several sites; the brief describes one warehouse. Multi-site would be a scope change. |
+| Camera | Orthographic, isometric angle (yaw 45°, pitch ~35°), pan + zoom, eased fly-to on select/search. Rotation off by default. | Per brief. The reference looks perspective; ortho keeps sizes constant and reads cleaner. |
+| Detail view | **Right-side panel** (not a centred modal) | Matches the reference and keeps the scene visible while you inspect. |
+| Database | Prisma + **SQLite** file for dev; Postgres via switching `provider` + `DATABASE_URL` | Zero setup for `npm run dev`. Prisma can't read the provider from env, so the switch is one line, documented in the README. |
+| Repo | npm workspaces: `apps/web`, `apps/server`, `packages/shared`; `git init` inside PR-9 | Per brief. One root `npm run dev` runs both apps with `concurrently`. |
+| Units | 1 three.js unit = 1 metre; +X east, +Z south, Y up | Real container sizes (20 ft ≈ 6.1 × 2.6 × 2.4 m) make layout easy to reason about. |
+| Palette | `#FFFFFF`/`#F4F4F2` ground, `#111111`/`#2B2B2B` buildings, roads and text, orange `#FF6A00` with tints `#FF8A3D`, `#FFB27A` and shade `#D94F00` | White/black/orange only, with flat colours and no gradients. |
+| Boxes & pallets | Off-white/light-grey boxes on charcoal pallets; ISO containers in orange tints | Keeps cargo inside the palette while staying readable. |
+
+## Yard layout (top view, approx. 140 × 100 m)
+
+```
+ road ═══════════════════════════════════════════════  (north edge, trucks enter/leave here)
+        ║gate
+ ┌──────╨──────────── fence ───────────────────────┐
+ │  truck queue lane                                 │
+ │  ┌──────── WAREHOUSE (sawtooth roof) ────────┐    │
+ │  │                                            │    │
+ │  └─D1──D2──D3──D4──D5──D6──────────────────────┘    │   D = dock doors (south face)
+ │      apron / truck manoeuvring area                  │
+ │  [Zone A]  [Zone B]  [Zone C]  [Zone D]  forklift bay│   container stacks, up to 3 high
+ └─────────────────────────── fence ───────────────────┘
+   trees around the fence, office blocks outside
+```
+
+- **Slots**: id `Z-BB-TT` = zone, bay, tier (e.g. `A-01-03` is zone A, bay 1, tier 3). Each zone is a grid of bays; each bay stacks up to 3 tiers. Every slot has a fixed 3D position, which is stored in the DB and computed from one layout function in `packages/shared` so the server and client agree.
+- **Waypoint graph** (shared): road-in → gate → queue → dock-approach(n) → dock(n); and forklift lanes dock(n) ↔ zone aisle ↔ bay. Movements are paths through this graph.
+
+## Architecture
+
+```
+packages/shared   types (Container, Truck, …, MovementEvent), yard layout + waypoint graph, constants
+apps/server       Fastify + Socket.IO + Prisma
+                  GET /api/state   → full snapshot (zones, slots, containers, trucks, drivers, docks, forklifts, shipments, recent movements)
+                  GET /api/containers/:id, /api/trucks/:id … (detail, incl. history)
+                  simulator: state machine that drives trucks/forklifts; every step → DB transaction + socket event
+apps/web          React + Vite + TS + Tailwind, R3F + drei, Zustand
+                  store: entities by id (from snapshot) + live patches from socket
+                  scene: Ground, Road, Fence, Trees, Warehouse, Docks, Zones, ContainersInstanced, Trucks, Forklifts
+                  ui: TopBar(search, stats), RightPanel(ActivityFeed | DetailPanel), BottomTimeline, Filters, Loader
+```
+
+- **Truth lives in the DB.** On load the client renders `/api/state`. Socket events carry the new state of the entity *and* the path it took. The client animates along the path, then settles on the event's final state. If a client misses events it can re-sync from the snapshot.
+- **Detail panels** use a registry, `{ container: ContainerDetail, truck: TruckDetail, dock: DockDetail, slot: SlotDetail, forklift: ForkliftDetail }`. Adding a type means adding one component and one registry line.
+- **Rendering**: containers, boxes and pallets use `InstancedMesh` (one per geometry and material bucket). Picking uses `instanceId`. Hover and selection outlines use a separate outline mesh for the picked instance, not postprocessing over the whole scene. Trucks (≤ 12) and forklifts (≤ 6) are ordinary groups.
+- **Models** are built from primitives in a `models/` folder, behind a single component per entity. A GLB can later replace a component's body without changing its callers.
+
+## Phases (commit after each; run and verify before moving on)
+
+1. **Static scene**: monorepo scaffold, ortho iso camera with pan and zoom, ground, road, fence, gate, trees, warehouse with docks, sample containers, trucks and forklifts, lighting and soft shadows in the white/black/orange theme.
+2. **Data**: Prisma schema (Zone, Slot, Container, Truck, Driver, Dock, Forklift, Shipment, Movement), a seed (~60 containers, 8 trucks, 8 drivers, real cities), `/api/state`, and the scene rendering containers in their DB slots via instancing.
+3. **Interaction**: hover outline, selection highlight, camera ease-to, and the right detail panel with Container, Truck, Dock/Slot and Forklift components plus history.
+4. **Animation**: a path follower (Catmull-Rom smoothing, heading lerp at turns); truck arrive → dock → depart; forklift pick → carry → drop. Driven locally by a scripted demo first.
+5. **Live**: a server simulator loop writes each step to the DB and emits it over Socket.IO; the client replaces the scripted demo with the live stream and reconnects with a resync.
+6. **Polish**: stats, search with fly-to, status and zone filters, activity feed, shipment timeline, loading screen, a perf pass (200+ containers at ~60 fps), README.
+
+## Verification each phase
+
+`npm run dev`, open the app, check the console has no errors, take a screenshot with headless Chromium (Playwright) and look at it, and for phase 6 check the FPS with a 200+ container seed (`SEED_CONTAINERS=240`).
+
+## Open questions for the user
+
+- Is the name **Yardline** OK, or should it carry a specific brand?
+- Single yard (as planned) or the reference's multi-site switcher?
