@@ -55,6 +55,8 @@ My suggested order: Bonded/Customs → Empty Depot → Hazmat. These three reuse
 
 ## 3. Small static city around the warehouse (you)
 
+**Done in Phase 8.**
+
 **Idea:** the warehouse sits a little outside a small low-poly city. The city is there to look good: nothing in it can be clicked, and it doesn't come from the database. All warehouse movement stays exactly as it is.
 
 - **What's in it:** city blocks of mixed heights, a few landmark buildings (a mosque, a tower, a small market), streets with lamp posts, a park, and a highway linking the city to the warehouse road. Trucks then visibly arrive from that highway.

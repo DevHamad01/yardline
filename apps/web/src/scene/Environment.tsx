@@ -22,6 +22,7 @@ import {
 } from '@yardline/shared';
 import { mats } from './models/materials';
 import { FONT_BOLD } from './fonts';
+import { CITY_LINKS_X, ESTATE_ROAD_X } from './cityPlan';
 
 /** Flat ground decal: a thin plane lying on the ground. */
 function Decal({ x, z, w, d, y = 0.01, color }: { x: number; z: number; w: number; d: number; y?: number; color: string }) {
@@ -40,7 +41,7 @@ const Rect = ({ minX, maxX, minZ, maxZ, y, color }: { minX: number; maxX: number
 
 const tmp = new THREE.Object3D();
 
-type Transform = { p: [number, number, number]; r?: number; s?: [number, number, number] };
+export type Transform = { p: [number, number, number]; r?: number; s?: [number, number, number] };
 
 /** Generic instanced helper for many identical static boxes/planes. */
 export function Instances({
@@ -78,6 +79,19 @@ const orangeLineMat = new THREE.MeshStandardMaterial({ color: palette.orange, ro
 const stripeGeo = new THREE.PlaneGeometry(0.9, 3.2).rotateX(-Math.PI / 2);
 
 const LANE_MIN_X = ACCESS_X - LANE_WIDTH / 2;
+
+/** Where side roads meet the highway, so its kerbs leave a gap there. */
+const HIGHWAY_JOINS = { north: [...CITY_LINKS_X], south: [...CITY_LINKS_X, ACCESS_X, ESTATE_ROAD_X] };
+function kerbRuns(gaps: number[], from = -1000, to = 1000, half = 7) {
+  const runs: [number, number][] = [];
+  let x = from;
+  for (const g of [...gaps].sort((a, b) => a - b)) {
+    if (g - half > x) runs.push([x, g - half]);
+    x = g + half;
+  }
+  runs.push([x, to]);
+  return runs;
+}
 const LANE_MAX_X = LOOP_X + LANE_WIDTH / 2;
 
 function Roads() {
@@ -85,7 +99,7 @@ function Roads() {
   const north = ROWS.north.laneZ;
   const roadDashes = useMemo(() => {
     const t: Transform[] = [];
-    for (let x = -300; x <= 300; x += 7) t.push({ p: [x, 0.03, ROAD_Z] });
+    for (let x = -1000; x <= 1000; x += 7) t.push({ p: [x, 0.03, ROAD_Z] });
     return t;
   }, []);
   const laneDashes = useMemo(() => {
@@ -99,12 +113,14 @@ function Roads() {
   return (
     <group>
       {/* public road with kerbs */}
-      <Decal x={0} z={ROAD_Z} w={700} d={ROAD_WIDTH} y={0.02} color={palette.charcoal} />
-      {[-1, 1].map((s) => (
-        <mesh key={s} material={mats.mist} position={[0, 0.08, ROAD_Z + s * (ROAD_WIDTH / 2 + 0.25)]} receiveShadow>
-          <boxGeometry args={[700, 0.16, 0.5]} />
-        </mesh>
-      ))}
+      <Decal x={0} z={ROAD_Z} w={2000} d={ROAD_WIDTH} y={0.02} color={palette.charcoal} />
+      {([-1, 1] as const).flatMap((s) =>
+        kerbRuns(s < 0 ? HIGHWAY_JOINS.north : HIGHWAY_JOINS.south).map(([a, b]) => (
+          <mesh key={`${s}${a}`} material={mats.mist} position={[(a + b) / 2, 0.08, ROAD_Z + s * (ROAD_WIDTH / 2 + 0.25)]} receiveShadow>
+            <boxGeometry args={[b - a, 0.16, 0.5]} />
+          </mesh>
+        )),
+      )}
       <Instances geometry={dashGeo} material={dashMat} transforms={roadDashes} />
       {/* access road from the gate down to the south lane */}
       <Rect minX={ACCESS_X - LANE_WIDTH / 2} maxX={ACCESS_X + LANE_WIDTH / 2} minZ={ROAD_Z + ROAD_WIDTH / 2} maxZ={south + LANE_WIDTH / 2} y={0.025} color={palette.graphite} />
@@ -365,7 +381,7 @@ export function Environment() {
   return (
     <group>
       {/* outside ground */}
-      <Decal x={0} z={-60} w={1600} d={1600} y={0} color={palette.paper} />
+      <Decal x={0} z={-60} w={3200} d={3200} y={0} color={palette.paper} />
       {/* paved campus */}
       <Rect minX={FENCE.minX} maxX={FENCE.maxX} minZ={FENCE.minZ} maxZ={FENCE.maxZ} y={0.008} color={palette.apron} />
       <Roads />

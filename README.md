@@ -14,6 +14,8 @@ The campus has nine departments in two rows that face each other across a centra
 
 All of them share one gate, an access road and a loop road.
 
+Around the campus is scenery that can't be clicked: a small city to the north-west with a mosque, a telecom tower, a market, a park and a construction site, plus city traffic, a suburb, an industrial estate, a village and farmland. Zoom out to see it.
+
 ## Run it
 
 Requires Node 22 or later (tested on Node 26).

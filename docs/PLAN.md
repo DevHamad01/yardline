@@ -124,3 +124,11 @@ Asked for on 2026-12-17: departments facing each other across the road, Bonded/C
 - **Seed.** Default is now 180 stored items, so nine departments don't look empty; `npm run db:seed -- 90` gives the old density.
 - **Removed:** the `__yard.preview()` dev script. The live simulator now covers every move it showed, and it would have needed rewriting for the new routes.
 
+## Phase 8 notes: the city around the campus
+
+- **Where things go.** The iso camera looks from the north-east or the south-west, so whatever lies north-east or south-west of the campus is in front of it in one of the two views. The tall city therefore sits **north-west** (to the side in both views), about 100 m from the fence. In front of the campus there is only flat farmland, the industrial estate's low sheds, and trees.
+- **What's there.** A 7 × 6 block grid: towers downtown, mid-rise around them, flat-roofed houses with black water tanks on the edges, plus a mosque with four minarets, a telecom tower, a bazaar, two parks, a construction site with an orange tower crane, a suburb, an industrial estate east of the campus, a village to the south-east and a farmland patchwork. The highway now runs 2 km across the map.
+- **Cost.** `City.tsx` builds everything straight into one merged geometry per material (about 15 draw calls), with fake soft shadows baked as one transparent mesh, because the real shadow map only covers the campus. Trees are two instanced meshes.
+- **Traffic.** `Traffic.tsx`: about 70 cars and buses on fixed loops (`cityPlan.ts`). Every loop runs the same way round, so on a shared street the two loops use opposite lanes; traffic keeps left. Positions are a function of time, so one pass per frame updates all of them. Traffic never enters the campus or the stretch of highway the yard trucks use.
+- **Not clickable.** The scenery has no pointer handlers, and its meshes have raycasting turned off. A click there simply clears the selection like a click on empty ground.
+

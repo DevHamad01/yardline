@@ -6,6 +6,8 @@ import { KernelSize } from 'postprocessing';
 import { palette } from '@yardline/shared';
 import { CameraRig, ISO_OFFSET } from './CameraRig';
 import { Environment } from './Environment';
+import { City } from './City';
+import { Traffic } from './Traffic';
 import { Buildings } from './Buildings';
 import { StaticMerge } from './StaticMerge';
 import { StoredCargo } from './StoredCargo';
@@ -53,6 +55,9 @@ function Yard() {
         <Environment />
         <Buildings />
       </StaticMerge>
+      {/* the city around the campus: scenery only, batched separately */}
+      <City />
+      <Traffic />
       <HitAreas />
       <StoredCargo />
       <SiloFill />

@@ -49,7 +49,8 @@ export function CameraRig() {
     const c = ref.current;
     if (!c) return;
     lookAt(HOME.x, 0, HOME.z, HOME.zoom, HOME.offsetPx, false);
-    c.setBoundary(new THREE.Box3(new THREE.Vector3(-200, -5, -240), new THREE.Vector3(220, 20, 100)));
+    // the campus plus the city and countryside around it
+    c.setBoundary(new THREE.Box3(new THREE.Vector3(-640, -5, -540), new THREE.Vector3(640, 20, 380)));
   }, []);
 
   // turning the view keeps the camera on the same spot of the yard
@@ -96,7 +97,7 @@ export function CameraRig() {
   useEffect(() => {
     if (!zoomRequest || !ref.current) return;
     const c = ref.current;
-    c.zoomTo(THREE.MathUtils.clamp(c.camera.zoom * zoomRequest.factor, 1.6, 40), true);
+    c.zoomTo(THREE.MathUtils.clamp(c.camera.zoom * zoomRequest.factor, 1.1, 40), true);
   }, [zoomRequest]);
 
   // department switch → fly to that department (the store has already turned the view to face it)
@@ -113,7 +114,7 @@ export function CameraRig() {
     <CameraControls
       ref={ref}
       makeDefault
-      minZoom={1.6}
+      minZoom={1.1}
       maxZoom={40}
       minPolarAngle={POLAR}
       maxPolarAngle={POLAR}
