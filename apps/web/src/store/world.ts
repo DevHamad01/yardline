@@ -28,6 +28,10 @@ export interface WorldState {
   motions: Record<string, Motion>;
   /** sequence number of the last live event applied */
   seq: number;
+  /** 'replay' while the replay slider shows a past moment; live events are not applied then */
+  mode: 'live' | 'replay';
+  /** the moment shown in replay mode, epoch ms */
+  replayAt: number | null;
   /** live connection to the simulator */
   connection: 'connecting' | 'live' | 'offline';
   serverTime: string | null;
@@ -79,6 +83,8 @@ export const useWorld = create<WorldState>((set, get) => ({
   movements: [],
   motions: {},
   seq: 0,
+  mode: 'live',
+  replayAt: null,
   connection: 'connecting',
   serverTime: null,
   load: async () => {

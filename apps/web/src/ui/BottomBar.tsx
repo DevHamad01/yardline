@@ -4,6 +4,7 @@ import { useSelection } from '../store/selection';
 import { useUi } from '../store/ui';
 import { useWorld } from '../store/world';
 import { ArrowRight } from './Icons';
+import { ReplayBar } from './ReplayBar';
 import { fmtTime, humanize } from './format';
 
 interface Step {
@@ -144,7 +145,14 @@ function DockStrip() {
 export function BottomBar() {
   const ready = useWorld((s) => s.status === 'ready');
   const selected = useSelection((s) => s.selected);
+  const replay = useWorld((s) => s.mode === 'replay');
   if (!ready) return null;
+  if (replay)
+    return (
+      <div className="pointer-events-none absolute right-[420px] bottom-5 left-[88px] z-10">
+        <ReplayBar />
+      </div>
+    );
   let content: ReactNode = <DockStrip />;
   if (selected?.kind === 'container') content = <ShipmentTracker containerId={selected.id} />;
   else if (selected?.kind === 'truck') content = <TruckTracker truckId={selected.id} />;

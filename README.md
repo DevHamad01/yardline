@@ -27,7 +27,7 @@ npm run dev
 
 Then open http://localhost:5173.
 
-On the first run the server creates the SQLite database at `apps/server/prisma/dev.db`, seeds it (180 stored items across 9 departments, 18 trucks and drivers, 23 docks, 13 forklifts) and starts the simulator. The yard is moving within a few seconds.
+On the first run the server creates the SQLite database at `apps/server/prisma/dev.db`, seeds it (180 stored items across 9 departments, a fleet of 41 trucks and drivers, 23 docks, 13 forklifts, and 12 hours of dock history for replay and the charts) and starts the simulator. The yard is moving within a few seconds.
 
 | Port | What |
 | --- | --- |
@@ -42,6 +42,10 @@ On the first run the server creates the SQLite database at `apps/server/prisma/d
 - **Click** a container, pallet, truck, forklift, dock or storage bay to open its details on the right. The camera eases to it and follows it if it moves. Press `Esc` or click empty ground to close.
 - **Search:** press `/`, type a container number, plate, driver name, forklift, dock or bay, then use the arrow keys and `Enter`.
 - **Highlight:** the chips under the stats grey out everything except matching cargo, by status (stored, being loaded, booked for pickup, customs hold) and by zone.
+- **Heatmap:** the second chip row swaps the cargo for one block per storage bay, coloured by how full it is or by how long its oldest item has been stored. Click a block to open the bay.
+- **Replay:** the Replay button shows the yard as it was earlier. Drag the slider over the last 12 hours, press play (or Space) to watch it as a time-lapse at 2, 10 or 30 minutes per second, and "Back to live" (or Esc) to return. The stats, the scene and the feed all follow the replayed moment.
+- **Operations:** the dock schedule (who was, is and will be at each dock over the last 3 hours, with trucks on their way) and performance charts per hour (trucks, cargo in and out, dock use, turnaround). Both have a table view.
+- **Alerts:** the bell lists late trucks, trucks waiting long for a dock, docks busy too long, forklifts low on battery, cargo stored over 14 days and bonded cargo held over 48 hours. Trucks and forklifts with a warning carry an orange "!" in the scene. Click an alert to fly to it.
 - **Bottom bar:** shows the shipment timeline for a selected container, the trip progress for a selected truck, and dock occupancy when nothing is selected.
 
 ## Scripts

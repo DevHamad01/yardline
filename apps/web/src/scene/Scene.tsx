@@ -7,6 +7,9 @@ import { palette } from '@yardline/shared';
 import { CameraRig, ISO_OFFSET } from './CameraRig';
 import { Environment } from './Environment';
 import { City } from './City';
+import { HeatmapLayer } from './HeatmapLayer';
+import { AlertMarkers } from './AlertMarkers';
+import { useUi } from '../store/ui';
 import { Traffic } from './Traffic';
 import { Buildings } from './Buildings';
 import { StaticMerge } from './StaticMerge';
@@ -48,6 +51,7 @@ function Lights() {
 }
 
 function Yard() {
+  const heatmap = useUi((st) => st.heatmap);
   return (
     <group>
       {/* static scenery is batched into a few draw calls */}
@@ -59,7 +63,8 @@ function Yard() {
       <City />
       <Traffic />
       <HitAreas />
-      <StoredCargo />
+      {heatmap === 'off' ? <StoredCargo /> : <HeatmapLayer />}
+      <AlertMarkers />
       <SiloFill />
       <Trucks />
       <Forklifts />

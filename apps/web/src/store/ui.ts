@@ -27,7 +27,15 @@ export interface CargoFilter {
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
+/** Storage heatmap: off, or bays coloured by how full they are / how long cargo has sat there. */
+export type HeatmapMode = 'off' | 'fill' | 'dwell';
+export type OpsTab = 'schedule' | 'kpis';
+
 interface UiState {
+  heatmap: HeatmapMode;
+  setHeatmap: (m: HeatmapMode) => void;
+  ops: OpsTab | null;
+  setOps: (tab: OpsTab | null) => void;
   department: string; // 'all' or a department id
   view: CameraView;
   setView: (v: CameraView) => void;
@@ -47,6 +55,10 @@ interface UiState {
 let nonce = 0;
 
 export const useUi = create<UiState>((set) => ({
+  heatmap: 'off',
+  setHeatmap: (heatmap) => set({ heatmap }),
+  ops: null,
+  setOps: (ops) => set({ ops }),
   department: 'all',
   view: 'ne',
   setView: (view) => set({ view }),

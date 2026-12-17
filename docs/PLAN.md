@@ -132,3 +132,13 @@ Asked for on 2026-12-17: departments facing each other across the road, Bonded/C
 - **Traffic.** `Traffic.tsx`: about 70 cars and buses on fixed loops (`cityPlan.ts`). Every loop runs the same way round, so on a shared street the two loops use opposite lanes; traffic keeps left. Positions are a function of time, so one pass per frame updates all of them. Traffic never enters the campus or the stretch of highway the yard trucks use.
 - **Not clickable.** The scenery has no pointer handlers, and its meshes have raycasting turned off. A click there simply clears the selection like a click on empty ground.
 
+## Phase 9 notes: operations
+
+- **History to look at.** The seed now writes the last 12 hours of dock visits (arrive → dock → leave) for a fleet of 41 trucks. About a third of today's stock arrived on those visits, and the outbound visits carried cargo that has since been delivered. The live simulator keeps adding to the same log.
+- **Replay** (`GET /api/replay?at=`): the server rebuilds the yard at a past moment from the movement log, using each container's and truck's last event before that moment. Two rules keep it physically sensible: stacks are re-settled bottom-up so nothing floats, and only the latest arrival stands at the gate (earlier ones queue in the stalls). While replaying, the client ignores live events and reloads a live snapshot when you leave.
+- **Dock schedule** (`GET /api/schedule`): visits are paired from docking and departure events. Trucks on their way have no dock yet (docks are given out at the gate), so they are listed by ETA instead of drawn on a dock row.
+- **KPIs** (`GET /api/kpis`): per hour, trucks in and out, units stored and dispatched, dock use (docked minutes over all docks) and turnaround (gate to departure).
+- **Alerts** (`GET /api/alerts`, pushed as `yard:alerts` when they change): late trucks, long waits, dock overstays, low batteries, plus grouped info for old stock and long customs holds. The simulator runs a whole visit in minutes, so the live thresholds are in minutes too.
+- **Heatmap**: the bays turn into blocks as tall as their stacks, coloured on one orange ramp in six discrete steps (no gradient), by fill level or by the age of the oldest item.
+- **Charts** follow the charting rules: one series per chart, no second axis, thin columns with rounded tops, hairline grid, the current (partial) hour in orange against charcoal, the peak labelled and the rest in tooltips, and a table view for every chart. On the schedule, orange means "at the dock now" and grey "finished", with plates printed inside the bars.
+

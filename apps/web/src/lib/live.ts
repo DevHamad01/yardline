@@ -5,12 +5,15 @@
  */
 import { io } from 'socket.io-client';
 import type { LiveEvent } from '@yardline/shared';
+import type { AlertItem } from '@yardline/shared';
 import { useWorld } from '../store/world';
+import { useAlerts } from '../store/alerts';
+import { api } from './api';
 
 let held: LiveEvent[] = [];
 let started = false;
 
-async function resync() {
+export async function resync() {
   held = [];
   await useWorld.getState().load();
   const { seq } = useWorld.getState();
@@ -21,6 +24,7 @@ async function resync() {
 
 function apply(e: LiveEvent) {
   const w = useWorld.getState();
+  if (w.mode === 'replay') return; // the past is on screen; leaving replay loads a fresh snapshot
   if (w.status !== 'ready') {
     held.push(e);
     return;
@@ -48,5 +52,7 @@ export function connectLive() {
   socket.on('disconnect', () => useWorld.setState({ connection: 'offline' }));
   socket.on('connect_error', () => useWorld.setState({ connection: 'offline' }));
   socket.on('yard:event', apply);
+  socket.on('yard:alerts', (list: AlertItem[]) => useAlerts.getState().set(list));
   void resync();
+  api.alerts().then((list) => useAlerts.getState().set(list), () => {});
 }

@@ -73,11 +73,11 @@ My suggested order: Bonded/Customs → Empty Depot → Hazmat. These three reuse
 ## 4. My other suggestions
 
 ### Operations (most useful for real users)
-- **Replay / time slider:** every movement is already stored, so we can scrub back and watch what the yard looked like at 10:00 this morning. A strong demo feature.
-- **Dock appointments:** a simple calendar of which truck is booked at which dock and when, with late trucks flagged.
-- **Alerts:** a truck late beyond its slot, a container stored too long (dwell time), a forklift battery low, a dock busy too long. Shown as a bell icon plus a highlight in the scene.
-- **Heatmap view:** colour bays by fill level or dwell time, to spot crowded and idle areas at a glance.
-- **KPIs over time:** truck turnaround time, dock use per hour, containers in and out per day, as small charts.
+- **Done in Phase 9.** **Replay / time slider:** every movement is already stored, so we can scrub back and watch what the yard looked like at 10:00 this morning. A strong demo feature.
+- **Done in Phase 9** (as a dock schedule). **Dock appointments:** a simple calendar of which truck is booked at which dock and when, with late trucks flagged.
+- **Done in Phase 9.** **Alerts:** a truck late beyond its slot, a container stored too long (dwell time), a forklift battery low, a dock busy too long. Shown as a bell icon plus a highlight in the scene.
+- **Done in Phase 9.** **Heatmap view:** colour bays by fill level or dwell time, to spot crowded and idle areas at a glance.
+- **Done in Phase 9.** **KPIs over time:** truck turnaround time, dock use per hour, containers in and out per day, as small charts.
 - **Actions from the UI:** book a shipment, add a truck, move a container, release a customs hold. Right now everything is simulated; this would make it usable as a real tool.
 
 ### Product

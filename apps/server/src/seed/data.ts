@@ -155,6 +155,23 @@ export const DRIVERS = [
   { name: 'Yusuf Baig', phone: '+92 302 915 4483' },
 ];
 
+/** The rest of the fleet: [company, truck type, departments it serves, how many]. */
+export const FLEET: [string, 'CONTAINER_CHASSIS' | 'BOX_TRUCK' | 'VAN' | 'TIPPER', string[], number][] = [
+  ['Atlas Haulage', 'CONTAINER_CHASSIS', ['dry', 'empty'], 2],
+  ['Northline Freight', 'CONTAINER_CHASSIS', ['dry', 'empty'], 2],
+  ['Meridian Cargo', 'CONTAINER_CHASSIS', ['dry', 'empty'], 2],
+  ['Harbor Express Logistics', 'CONTAINER_CHASSIS', ['dry'], 1],
+  ['Polar Cold Chain', 'CONTAINER_CHASSIS', ['cold'], 2],
+  ['Karakoram Logistics', 'CONTAINER_CHASSIS', ['bonded'], 2],
+  ['Swift Crossdock Lines', 'BOX_TRUCK', ['xdock'], 3],
+  ['SafeChem Transport', 'BOX_TRUCK', ['hazmat'], 2],
+  ['MedLine Logistics', 'BOX_TRUCK', ['pharma'], 2],
+  ['CityDrop Couriers', 'VAN', ['parcels'], 3],
+  ['Punjab Grain Carriers', 'TIPPER', ['grain'], 2],
+];
+export const FLEET_DRIVER_FIRST = ['Ali', 'Hassan', 'Shoaib', 'Nadeem', 'Rizwan', 'Kashif', 'Junaid', 'Fahad', 'Saima', 'Atif', 'Naveed', 'Sohail', 'Rashid', 'Zeeshan', 'Iqra', 'Mohsin', 'Adnan', 'Haris', 'Talha', 'Noor', 'Shahzad', 'Babar', 'Wasim'];
+export const FLEET_DRIVER_LAST = ['Khan', 'Raza', 'Akhtar', 'Chaudhry', 'Malik', 'Hashmi', 'Awan', 'Bhatti', 'Gill', 'Sheikh', 'Mirza', 'Anwar', 'Durrani', 'Qazi', 'Lodhi', 'Niazi', 'Siddiqui', 'Javed', 'Rana', 'Abbasi', 'Kazmi', 'Dar', 'Jatoi'];
+
 export const OPERATORS = [
   'Kamran Ali',
   'Nadia Shah',

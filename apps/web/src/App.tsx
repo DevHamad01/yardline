@@ -7,6 +7,7 @@ import { DetailPanel } from './ui/detail/DetailPanel';
 import { StatCards } from './ui/StatCards';
 import { FilterBar } from './ui/FilterBar';
 import { BottomBar } from './ui/BottomBar';
+import { OpsOverlay } from './ui/ops/OpsOverlay';
 import { connectLive } from './lib/live';
 
 export function App() {
@@ -24,6 +25,7 @@ export function App() {
       <BottomBar />
       <ViewControls />
       <DetailPanel />
+      <OpsOverlay />
       <LoadingScreen />
     </div>
   );

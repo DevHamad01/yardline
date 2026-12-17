@@ -51,6 +51,7 @@ export function ActivityFeed() {
   const forklifts = useWorld((s) => s.forklifts);
   const trucks = useWorld((s) => s.trucks);
   const connection = useWorld((s) => s.connection);
+  const replayAt = useWorld((s) => s.replayAt);
   const department = useUi((s) => s.department);
   const select = useSelection((s) => s.select);
   const [now, setNow] = useState(Date.now());
@@ -76,17 +77,24 @@ export function ActivityFeed() {
           <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Live activity</div>
           <div className="mt-0.5 text-[15px] font-semibold text-ink">What's happening in the yard</div>
         </div>
-        <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold ${connection === 'live' ? 'bg-brand-pale text-brand-deep' : 'bg-neutral-100 text-neutral-500'}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${connection === 'live' ? 'animate-pulse bg-brand' : 'bg-neutral-400'}`} />
-          {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting' : 'Offline'}
-        </span>
+        {replayAt !== null ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-2 py-1 text-[11px] font-semibold text-neutral-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" />
+            Replay
+          </span>
+        ) : (
+          <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold ${connection === 'live' ? 'bg-brand-pale text-brand-deep' : 'bg-neutral-100 text-neutral-500'}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${connection === 'live' ? 'animate-pulse bg-brand' : 'bg-neutral-400'}`} />
+            {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting' : 'Offline'}
+          </span>
+        )}
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
         {rows.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-neutral-500">{department === 'all' ? 'No activity yet.' : 'Nothing has happened here in the last few minutes.'}</li>}
         {rows.map((m) => {
           const target = targetOf(m, useWorld.getState());
           return (
-            <li key={m.id} className="animate-[panelIn_260ms_ease-out]">
+            <li key={m.id} className="animate-[feedIn_260ms_ease-out]">
               <button
                 disabled={!target}
                 onClick={() => target && select(target)}
@@ -98,7 +106,7 @@ export function ActivityFeed() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] leading-snug text-ink">{m.message}</span>
                   <span className="mt-0.5 block text-[11px] text-neutral-500">
-                    {VERB[m.type] ?? m.type.toLowerCase()} · {fmtRelative(m.at, now)}
+                    {VERB[m.type] ?? m.type.toLowerCase()} · {fmtRelative(m.at, replayAt ?? now)}
                   </span>
                 </span>
               </button>

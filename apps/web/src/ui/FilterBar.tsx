@@ -1,6 +1,7 @@
 import { ZONES } from '@yardline/shared';
 import { FILTER_STATUS_LABEL, filterActive, useFilterMatches } from '../lib/filter';
-import { useUi, type CargoFilterStatus } from '../store/ui';
+import { useUi, type CargoFilterStatus, type HeatmapMode } from '../store/ui';
+import { HEAT_LEGEND, HEAT_STEPS } from '../lib/heat';
 import { useWorld } from '../store/world';
 
 function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
@@ -23,12 +24,15 @@ export function FilterBar() {
   const toggleZone = useUi((s) => s.toggleZone);
   const clear = useUi((s) => s.clearFilter);
   const matches = useFilterMatches();
+  const heatmap = useUi((s) => s.heatmap);
+  const setHeatmap = useUi((s) => s.setHeatmap);
   const department = useUi((s) => s.department);
   // the zones of the department in view (all of them on the campus view, as short letters)
   const zones = ZONES.filter((z) => department === 'all' || z.departmentId === department);
   if (!ready) return null;
   return (
-    <div className="card pointer-events-auto absolute top-[212px] left-5 z-10 flex items-center gap-1.5 px-2 py-2">
+    <div className="pointer-events-auto absolute top-[212px] left-5 z-10 flex flex-col items-start gap-2">
+    <div className="card flex items-center gap-1.5 px-2 py-2">
       <span className="px-1.5 text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Highlight</span>
       {(Object.keys(FILTER_STATUS_LABEL) as CargoFilterStatus[]).map((s) => (
         <Chip key={s} on={filter.statuses.includes(s)} onClick={() => toggleStatus(s)}>
@@ -49,6 +53,25 @@ export function FilterBar() {
           </button>
         </>
       )}
+    </div>
+    <div className="card flex items-center gap-1.5 px-2 py-2">
+      <span className="px-1.5 text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Heatmap</span>
+      {(['off', 'fill', 'dwell'] as HeatmapMode[]).map((m) => (
+        <Chip key={m} on={heatmap === m && m !== 'off'} onClick={() => setHeatmap(heatmap === m ? 'off' : m)} title={m === 'fill' ? 'Colour bays by how full they are' : m === 'dwell' ? 'Colour bays by how long their oldest item has been stored' : 'Show the cargo itself'}>
+          {m === 'off' ? 'Off' : m === 'fill' ? 'How full' : 'Time stored'}
+        </Chip>
+      ))}
+      {heatmap !== 'off' && (
+        <div className="ml-1 flex items-center gap-2 border-l border-black/10 pl-2.5" aria-label="Heatmap legend">
+          {HEAT_LEGEND[heatmap].map((label, i) => (
+            <span key={label} className="flex items-center gap-1 text-[11px] whitespace-nowrap text-neutral-600">
+              <span className="h-3 w-3 rounded-[3px] ring-1 ring-black/5" style={{ background: HEAT_STEPS[i] }} />
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
     </div>
   );
 }

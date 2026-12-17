@@ -63,3 +63,38 @@ export const ArrowRight = ({ className = 'h-4 w-4' }: { className?: string }) =>
     <path d="M4 10h12M11 5l5 5-5 5" />
   </svg>
 );
+
+export const BellIcon = ({ className = 'h-[18px] w-[18px]' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} {...P}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" />
+    <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+  </svg>
+);
+
+export const ReplayIcon = ({ className = 'h-[18px] w-[18px]' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} {...P}>
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+    <path d="M3.5 4v4.5H8" />
+    <path d="M12 7.5V12l3 2" />
+  </svg>
+);
+
+export const ChartIcon = ({ className = 'h-[18px] w-[18px]' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} {...P}>
+    <path d="M3.5 20.5h17" />
+    <path d="M6.5 17v-5M11 17V7M15.5 17v-8M20 17v-3" />
+  </svg>
+);
+
+export const PlayIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor">
+    <path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.6-7.2a.8.8 0 0 0 0-1.4L8.2 4.1a.8.8 0 0 0-1.2.7z" />
+  </svg>
+);
+
+export const PauseIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor">
+    <rect x="6" y="4.5" width="4" height="15" rx="1" />
+    <rect x="14" y="4.5" width="4" height="15" rx="1" />
+  </svg>
+);

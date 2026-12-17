@@ -2,6 +2,8 @@ import {
   CARGO_TYPES,
   DEPARTMENTS,
   DOCKS,
+  REPLAY_HOURS,
+  countUnits,
   PARKING_STALLS,
   ZONES,
   zoneSlots,
@@ -20,6 +22,9 @@ import {
   CONTENTS,
   CUSTOMERS,
   DRIVERS,
+  FLEET,
+  FLEET_DRIVER_FIRST,
+  FLEET_DRIVER_LAST,
   OPERATORS,
   OWNER_CODES,
   isoContainerNumber,
@@ -201,6 +206,38 @@ export async function seedDatabase(prisma: Db, opts: { containers?: number } = {
   });
   if (!PARKING_STALLS.length) throw new Error('layout has no parking stalls');
 
+  // the rest of the fleet: off site now, but they made the trips in the history below and the
+  // simulator books them for new trips too
+  const fleet = FLEET.flatMap(([companyName, type, depts, n]) => Array.from({ length: n }, () => ({ companyName, type, depts })));
+  const fleetIds = fleet.map((_, i) => `TRK-${String(truckSeeds.length + i + 1).padStart(2, '0')}`);
+  const fleetDrivers = fleet.map((_, i) => ({
+    id: `DRV-${String(truckSeeds.length + i + 1).padStart(2, '0')}`,
+    name: `${FLEET_DRIVER_FIRST[i % FLEET_DRIVER_FIRST.length]} ${FLEET_DRIVER_LAST[(i * 7 + 3) % FLEET_DRIVER_LAST.length]}`,
+    phone: `+92 3${r.int(0, 4)}${r.int(0, 9)} ${r.int(100, 999)} ${r.int(1000, 9999)}`,
+    licenseId: licenseId(r),
+  }));
+  await prisma.driver.createMany({ data: fleetDrivers });
+  await prisma.truck.createMany({
+    data: fleet.map((f, i) => {
+      let p = plate(r, company(f.companyName).prefix);
+      while (usedPlates.has(p)) p = plate(r, company(f.companyName).prefix);
+      usedPlates.add(p);
+      return {
+        id: fleetIds[i],
+        plateNumber: p,
+        company: f.companyName,
+        type: f.type,
+        status: 'GONE',
+        departmentId: null,
+        origin: 'Yardline Hub',
+        destination: r.pick(CITIES_OUTBOUND),
+        eta: null,
+        progress: 0,
+        driverId: fleetDrivers[i].id,
+      };
+    }),
+  });
+
   const forklifts: [string, 'HEAVY' | 'LIGHT', string, number, string?][] = [
     ['FL-01', 'HEAVY', 'dry', 0.86],
     ['FL-02', 'HEAVY', 'dry', 0.72],
@@ -295,6 +332,53 @@ export async function seedDatabase(prisma: Db, opts: { containers?: number } = {
   const log = (m: Omit<(typeof movements)[number], 'from' | 'to'> & { from?: string | null; to?: string | null }) =>
     movements.push({ from: null, to: null, ...m });
 
+  // ---- dock history: the last REPLAY_HOURS of truck visits ---------------------------------
+  // Fleet trucks come and go at every dock. Part of today's stored cargo arrived on these visits
+  // (see below), and outbound visits take cargo that has since left. This is what the replay
+  // slider, the dock schedule and the KPI charts show before the live simulator adds its own.
+  type Visit = {
+    dockId: string;
+    departmentId: string;
+    truckId: string;
+    type: TruckType;
+    arrive: number;
+    docked: number;
+    leave: number;
+    work: 'unload' | 'load';
+    units: number;
+    cargo: string[];
+    destination: string;
+  };
+  const visits: Visit[] = [];
+  const fleetBusyUntil = new Map<string, number>();
+  const historyStart = now - REPLAY_HOURS * HOUR - 40 * MIN;
+  const historyEnd = now - 38 * MIN; // the trucks seeded at the docks right now arrived after this
+  for (const d of DOCKS) {
+    const type = Object.values(CARGO_TYPES).find((c) => c.departmentId === d.departmentId)!.truck;
+    let t = historyStart + r.int(0, 50) * MIN;
+    for (;;) {
+      const dur = (type === 'VAN' ? r.int(9, 20) : type === 'TIPPER' ? r.int(14, 26) : r.int(18, 46)) * MIN;
+      if (t + dur > historyEnd) break;
+      const free = fleet.map((f, i) => ({ f, id: fleetIds[i] })).filter(({ f, id }) => f.type === type && f.depts.includes(d.departmentId) && (fleetBusyUntil.get(id) ?? 0) < t - 50 * MIN);
+      if (!free.length) {
+        t += 15 * MIN;
+        continue;
+      }
+      const { id } = r.pick(free);
+      const work = d.purpose === 'in' ? 'unload' : d.purpose === 'out' ? 'load' : r.next() < 0.45 ? 'unload' : 'load';
+      const units = type === 'CONTAINER_CHASSIS' || type === 'TIPPER' ? 1 : type === 'VAN' ? r.int(2, 3) : r.int(2, 4);
+      const arrive = t - r.int(3, 9) * MIN;
+      visits.push({ dockId: d.id, departmentId: d.departmentId, truckId: id, type, arrive, docked: t, leave: t + dur, work, units, cargo: [], destination: r.pick(CITIES_OUTBOUND) });
+      fleetBusyUntil.set(id, t + dur);
+      t += dur + r.int(6, 70) * MIN;
+    }
+  }
+  /** an inbound visit to this department that still has room, for a container stored on it */
+  const inboundVisit = (departmentId: string) => {
+    const open = visits.filter((v) => v.work === 'unload' && v.departmentId === departmentId && v.cargo.length < v.units);
+    return open.length ? r.pick(open) : null;
+  };
+
   // stored cargo, stacked bottom-up
   const remaining = { n: total };
   const order = [...ZONES].sort((a, b) => (a.id === 'X' ? 1 : b.id === 'X' ? -1 : 0)); // X last: it takes the remainder
@@ -317,15 +401,28 @@ export async function seedDatabase(prisma: Db, opts: { containers?: number } = {
       const type = r.pick(ZONE_TYPES[zone.id]);
       const customs: CustomsStatus | null = zone.inspection ? 'INSPECTION' : initialCustoms(type) ? (r.next() < 0.55 ? 'CLEARED' : 'HELD') : null;
       const c = make(type, 'STORED', { slotId: slot.id, customs });
-      const carrier = r.pick(carriersFor(type));
-      const arrived = at(-r.int(2, 20 * 24) * HOUR - r.int(0, 59) * MIN);
+      // about a third of the stock came in during the replay window, on a visit from the history
+      const visit = r.next() < 0.35 ? inboundVisit(departmentForType(type)) : null;
+      visit?.cargo.push(c.id);
+      const carrier = visit?.truckId ?? r.pick(carriersFor(type));
+      const arrived = visit ? new Date(visit.arrive) : at(-r.int(13, 20 * 24) * HOUR - r.int(0, 59) * MIN);
       const planned = new Date(arrived.getTime() - r.int(-90, 240) * MIN);
       shipment(c, carrier, arrived, planned);
       const pl = plateOf.get(carrier)!;
       log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_EXPECTED', message: `${c.id} booked from ${c.origin}`, containerId: c.id, truckId: carrier, at: new Date(planned.getTime() - r.int(1, 4) * DAY) });
-      log({ entityKind: 'truck', entityId: carrier, type: 'TRUCK_ARRIVED', from: 'Road', to: 'Gate', message: `${pl} arrived at the gate with ${c.id}`, containerId: c.id, truckId: carrier, at: arrived });
-      log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_UNLOADING', from: pl, to: 'Dock', message: `Unloading ${c.id} from ${pl}`, containerId: c.id, truckId: carrier, at: new Date(arrived.getTime() + r.int(8, 30) * MIN) });
-      log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_STORED', from: 'Dock', to: slot.id, message: `${c.id} stored in ${slot.id}`, containerId: c.id, truckId: carrier, at: new Date(arrived.getTime() + r.int(35, 70) * MIN) });
+      if (visit) {
+        // the truck's own arrive/dock/depart events are logged with the visit
+        log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_ARRIVED', from: 'Road', to: 'Gate', message: `${c.id} arrived on ${pl}`, containerId: c.id, truckId: carrier, at: arrived });
+        const span = visit.leave - visit.docked;
+        const k = visit.cargo.length; // 1-based position in the truck's load
+        log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_UNLOADING', from: pl, to: visit.dockId, message: `Unloading ${c.id} from ${pl}`, containerId: c.id, truckId: carrier, at: new Date(visit.docked + (span * (k - 0.8)) / (visit.units + 1)) });
+        log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_STORED', from: visit.dockId, to: slot.id, message: `${c.id} stored in ${slot.id}`, containerId: c.id, truckId: carrier, at: new Date(visit.docked + (span * (k - 0.2)) / (visit.units + 1)) });
+      } else {
+        log({ entityKind: 'truck', entityId: carrier, type: 'TRUCK_ARRIVED', from: 'Road', to: 'Gate', message: `${pl} arrived at the gate with ${c.id}`, containerId: c.id, truckId: carrier, at: arrived });
+        log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_UNLOADING', from: pl, to: 'Dock', message: `Unloading ${c.id} from ${pl}`, containerId: c.id, truckId: carrier, at: new Date(arrived.getTime() + r.int(8, 30) * MIN) });
+        log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_STORED', from: 'Dock', to: slot.id, message: `${c.id} stored in ${slot.id}`, containerId: c.id, truckId: carrier, at: new Date(arrived.getTime() + r.int(35, 70) * MIN) });
+        log({ entityKind: 'truck', entityId: carrier, type: 'TRUCK_DEPARTED', from: 'Dock', to: 'Road', message: `${pl} left empty`, containerId: null, truckId: carrier, at: new Date(arrived.getTime() + r.int(75, 110) * MIN) });
+      }
       if (customs === 'CLEARED')
         log({ entityKind: 'container', entityId: c.id, type: 'CUSTOMS_CLEARED', from: 'Customs', to: slot.id, message: `${c.id} cleared by customs`, containerId: c.id, truckId: null, at: notAfterNow(arrived.getTime() + r.int(4, 30) * HOUR) });
       if (customs === 'INSPECTION')
@@ -417,10 +514,54 @@ export async function seedDatabase(prisma: Db, opts: { containers?: number } = {
       log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_DELIVERED', from: 'Road', to: 'Dubai, AE', message: `${c.id} delivered in Dubai, AE`, containerId: c.id, truckId: 'TRK-08', at: at(-(hoursAgo - 20) * HOUR) });
   }
 
+  // outbound history: cargo that left on the visits above (most of it delivered by now)
+  for (const v of visits.filter((x) => x.work === 'load')) {
+    const types = (Object.entries(CARGO_TYPES) as [ContainerType, (typeof CARGO_TYPES)[ContainerType]][]).filter(([, info]) => info.departmentId === v.departmentId).map(([t]) => t);
+    const pl = plateOf.get(v.truckId)!;
+    const span = v.leave - v.docked;
+    for (let k = 1; k <= v.units; k++) {
+      const type = r.pick(types);
+      const delivered = v.leave + r.int(2, 9) * HOUR;
+      const status: ContainerStatus = delivered < now ? 'DELIVERED' : 'DISPATCHED';
+      const c = make(type, status, { destination: v.destination, customs: initialCustoms(type) ? 'CLEARED' : null });
+      v.cargo.push(c.id);
+      const arrived = new Date(v.docked - r.int(2, 9) * DAY);
+      shipment(c, r.pick(carriersFor(type)), arrived, new Date(arrived.getTime() - r.int(-60, 180) * MIN), v.truckId);
+      const sh = shipments[shipments.length - 1];
+      sh.plannedDeparture = new Date(v.docked - r.int(-20, 40) * MIN);
+      sh.actualDeparture = new Date(v.leave);
+      if (status === 'DELIVERED') sh.deliveredAt = new Date(delivered);
+      const zone = CARGO_TYPES[type].zoneId;
+      log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_STORED', from: 'Dock', to: `${zone} zone`, message: `${c.id} stored in zone ${zone}`, containerId: c.id, truckId: null, at: new Date(arrived.getTime() + 50 * MIN) });
+      log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_LOADING', from: `${zone} zone`, to: v.dockId, message: `${c.id} picked for ${pl}`, containerId: c.id, truckId: v.truckId, at: new Date(v.docked + (span * (k - 0.8)) / (v.units + 1)) });
+      log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_LOADED', from: v.dockId, to: pl, message: `${c.id} loaded onto ${pl} at ${v.dockId}`, containerId: c.id, truckId: v.truckId, at: new Date(v.docked + (span * (k - 0.2)) / (v.units + 1)) });
+      log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_DISPATCHED', from: v.dockId, to: v.destination, message: `${c.id} dispatched to ${v.destination} on ${pl}`, containerId: c.id, truckId: v.truckId, at: new Date(v.leave) });
+      if (status === 'DELIVERED')
+        log({ entityKind: 'container', entityId: c.id, type: 'CONTAINER_DELIVERED', from: 'Road', to: v.destination, message: `${c.id} delivered in ${v.destination}`, containerId: c.id, truckId: v.truckId, at: new Date(delivered) });
+    }
+  }
+  // the visits' own truck events
+  for (const v of visits) {
+    const pl = plateOf.get(v.truckId)!;
+    const unitType = (Object.entries(CARGO_TYPES) as [ContainerType, (typeof CARGO_TYPES)[ContainerType]][]).find(([, info]) => info.departmentId === v.departmentId)![0];
+    const what = v.cargo.length ? countUnits(unitType, v.cargo.length) : null;
+    const doing = v.work === 'unload' ? `unloading ${what ?? countUnits(unitType, v.units)}` : `loading ${what}`;
+    log({ entityKind: 'truck', entityId: v.truckId, type: 'TRUCK_ARRIVED', from: 'Road', to: 'Gate', message: `${pl} arrived at the gate`, containerId: null, truckId: v.truckId, at: new Date(v.arrive) });
+    log({ entityKind: 'truck', entityId: v.truckId, type: v.work === 'load' ? 'TRUCK_LOADING' : 'TRUCK_DOCKED', from: 'Gate', to: v.dockId, message: `${pl} docked at ${v.dockId}, ${doing}`, containerId: v.cargo[0] ?? null, truckId: v.truckId, at: new Date(v.docked) });
+    log({ entityKind: 'truck', entityId: v.truckId, type: 'TRUCK_DEPARTED', from: v.dockId, to: v.work === 'load' ? v.destination : 'Road', message: v.work === 'load' ? `${pl} left ${v.dockId} for ${v.destination} with ${what}` : `${pl} left ${v.dockId} empty`, containerId: null, truckId: v.truckId, at: new Date(v.leave) });
+  }
+
   await prisma.container.createMany({ data: containers });
   await prisma.shipment.createMany({ data: shipments });
   movements.sort((a, b) => a.at.getTime() - b.at.getTime());
   await prisma.movement.createMany({ data: movements });
 
-  return { containers: containers.length, stored: containers.filter((c) => c.status === 'STORED').length, trucks: truckSeeds.length, drivers: drivers.length, movements: movements.length };
+  return {
+    containers: containers.length,
+    stored: containers.filter((c) => c.status === 'STORED').length,
+    trucks: truckSeeds.length + fleet.length,
+    drivers: drivers.length + fleetDrivers.length,
+    dockVisits: visits.length,
+    movements: movements.length,
+  };
 }
