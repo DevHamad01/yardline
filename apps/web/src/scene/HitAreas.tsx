@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
-import { BUILDING_FRONT_Z, CARGO_DIMS, DOCKS, DOCKED_TRUCK_Z, ZONES, zoneSlots, type SlotDef } from '@yardline/shared';
+import { CARGO_DIMS, DOCKS, DOCK_GAP, SILO_RADIUS, TRUCK_LENGTHS, ZONES, dockRow, zoneSlots, type SlotDef } from '@yardline/shared';
 import { sameRef, useSelection } from '../store/selection';
+import { useWorld } from '../store/world';
 import { CLICK_TOLERANCE_PX, useEntityEvents } from './useEntityEvents';
 
 const invisible = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
@@ -33,16 +34,19 @@ function DockArea({ id, x }: { id: string; x: number }) {
   const ref = { kind: 'dock' as const, id };
   const hovered = useSelection((s) => sameRef(s.hovered, ref));
   const selected = useSelection((s) => sameRef(s.selected, ref));
-  const z0 = DOCKED_TRUCK_Z - 7.2;
-  const len = BUILDING_FRONT_Z - z0;
-  const cz = (z0 + BUILDING_FRONT_Z) / 2;
+  const row = dockRow(id);
+  const truckLen = id.startsWith('V') ? TRUCK_LENGTHS.VAN : TRUCK_LENGTHS.CONTAINER_CHASSIS;
+  // from the door out to the end of a parked truck
+  const len = DOCK_GAP + truckLen + 0.6;
+  const cz = row.frontZ + (row.dir * len) / 2;
+  const doorZ = row.frontZ + row.dir * 0.5;
   return (
     <group>
       {/* the bay floor and the door frame are both clickable */}
       <mesh material={invisible} position={[x, 0.07, cz]} rotation={[-Math.PI / 2, 0, 0]} {...events}>
         <planeGeometry args={[4.6, len]} />
       </mesh>
-      <mesh material={invisible} position={[x, 2.8, BUILDING_FRONT_Z - 0.5]} {...events}>
+      <mesh material={invisible} position={[x, 2.8, doorZ]} {...events}>
         <boxGeometry args={[5.2, 5.8, 1.2]} />
       </mesh>
       {(hovered || selected) && (
@@ -80,7 +84,7 @@ function ZoneArea({ zoneId }: { zoneId: string }) {
     for (const b of bays) {
       const dx = Math.abs(p.x - b.position.x);
       const dz = Math.abs(p.z - b.position.z);
-      if (dx > d.l / 2 + 0.6 || dz > d.w / 2 + 1.2) continue;
+      if (zone.silos ? Math.hypot(dx, dz) > SILO_RADIUS + 0.5 : dx > d.l / 2 + 0.6 || dz > d.w / 2 + 1.2) continue;
       const dist = dx + dz;
       if (dist < bestD) {
         bestD = dist;
@@ -112,6 +116,13 @@ function ZoneArea({ zoneId }: { zoneId: string }) {
           e.stopPropagation();
           if (e.delta > CLICK_TOLERANCE_PX) return;
           const b = bayAt(e);
+          if (b && zone.silos) {
+            // a silo opens its newest lot, or the empty silo itself
+            const lots = Object.values(useWorld.getState().containers).filter((c) => c.slotId?.startsWith(b.id.slice(0, -2)));
+            const top = lots.sort((p, q) => (q.slotId ?? '').localeCompare(p.slotId ?? ''))[0];
+            select(top ? { kind: 'container', id: top.id } : { kind: 'slot', id: b.id });
+            return;
+          }
           select(b ? { kind: 'slot', id: b.id } : null);
         }}
       >

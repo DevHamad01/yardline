@@ -2,7 +2,17 @@
 
 A live 3D view of one warehouse campus. Every stored container and pallet sits in its slot, trucks come through the gate, back up to the docks and leave, and forklifts move the cargo between trucks and storage. Click anything to see its details.
 
-The campus has three departments to start with: **Dry Storage**, **Cold Chain** and **Cross-Dock**. They share one road, gate and yard.
+The campus has nine departments in two rows that face each other across a central storage strip:
+
+| South row (seen from the north-east) | North row (seen from the south-west) |
+| --- | --- |
+| **Dry Storage**: 20/40 ft containers, zones A and B | **Bonded / Customs**: import containers under customs hold, zone K, inspection bay I |
+| **Cold Chain**: reefer containers, zone R | **Empty Depot**: empty containers in tall stacks, zone E |
+| **Cross-Dock**: pallets, zone X | **Hazmat**: drum pallets in a fenced zone H |
+| **Bulk / Grain**: tipper trucks, intake pit, 4 silos (zone G) | **Pharma**: 2–8 °C pallets, zone M |
+| | **Parcels**: delivery vans and parcel cages, zone P |
+
+All of them share one gate, an access road and a loop road.
 
 ## Run it
 
@@ -15,7 +25,7 @@ npm run dev
 
 Then open http://localhost:5173.
 
-On the first run the server creates the SQLite database at `apps/server/prisma/dev.db`, seeds it (60 containers, 8 trucks, 8 drivers, 9 docks, 6 forklifts) and starts the simulator. The yard is moving within a few seconds.
+On the first run the server creates the SQLite database at `apps/server/prisma/dev.db`, seeds it (180 stored items across 9 departments, 18 trucks and drivers, 23 docks, 13 forklifts) and starts the simulator. The yard is moving within a few seconds.
 
 | Port | What |
 | --- | --- |
@@ -25,10 +35,11 @@ On the first run the server creates the SQLite database at `apps/server/prisma/d
 ## Using the app
 
 - **Pan:** drag. **Zoom:** scroll wheel or the +/− buttons. The reset button returns to the home view.
-- **Departments:** the tabs in the top bar fly the camera to a department and filter the stats and activity feed.
+- **Departments:** the department picker in the top bar flies the camera to a department and filters the stats, highlight chips, dock board and activity feed.
+- **Turn the view:** the circular-arrows button turns the camera half a turn. The south row's docks face north-east and the north row's face south-west, so each row is seen from its own side. Picking a department, a dock or a docked truck turns the view for you.
 - **Click** a container, pallet, truck, forklift, dock or storage bay to open its details on the right. The camera eases to it and follows it if it moves. Press `Esc` or click empty ground to close.
 - **Search:** press `/`, type a container number, plate, driver name, forklift, dock or bay, then use the arrow keys and `Enter`.
-- **Highlight:** the chips under the stats grey out everything except matching cargo, by status (stored, being loaded, booked for pickup) and by zone.
+- **Highlight:** the chips under the stats grey out everything except matching cargo, by status (stored, being loaded, booked for pickup, customs hold) and by zone.
 - **Bottom bar:** shows the shipment timeline for a selected container, the trip progress for a selected truck, and dock occupancy when nothing is selected.
 
 ## Scripts
@@ -39,7 +50,7 @@ Run these from the repo root.
 | --- | --- |
 | `npm run dev` | Starts the server and web app together |
 | `npm run dev:server` / `npm run dev:web` | Starts one of them |
-| `npm run db:seed` | Clears all yard data and seeds it again (60 containers) |
+| `npm run db:seed` | Clears all yard data and seeds it again (180 stored items) |
 | `npm run db:seed -- 240` | The same, with 240 containers |
 | `npm run db:reset` | Recreates the tables from the schema, then seeds. Only needed after a schema change. |
 | `npm run typecheck` | Type-checks every workspace |
@@ -54,7 +65,7 @@ Stop `npm run dev` before seeding, and start it again afterwards. The simulator 
 | `PORT` | `4000` | Server port |
 | `DATABASE_URL` | `file:apps/server/prisma/dev.db` | Database connection |
 | `SIM` | on | `SIM=0` turns the simulator off, which leaves the yard static |
-| `SEED_CONTAINERS` | `60` | How many containers the seed creates when no count is given |
+| `SEED_CONTAINERS` | `180` | How many containers the seed creates when no count is given |
 | `LOG_LEVEL` | `info` | Fastify log level |
 
 ## Switching to PostgreSQL
@@ -89,7 +100,6 @@ apps/web          React + Vite + Tailwind, React Three Fiber + drei, Zustand
 In development, the browser console has `__yard`:
 
 - `__yard.world.getState()` and `__yard.ui.getState()`: the stores.
-- `__yard.preview()`: plays scripted truck and forklift moves (useful with `SIM=0`).
 - `__yard.gl()` returns the renderer, for checking `info.render.calls`. `__yard.scene()` returns the scene.
 
 ## Notes

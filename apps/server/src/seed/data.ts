@@ -83,6 +83,41 @@ export const CONTENTS = {
     'Cooking oil tins',
     'School stationery',
   ],
+  bonded: [
+    'Imported machinery parts (in bond)',
+    'Electronics: laptops & tablets',
+    'Industrial chemicals, non-hazardous',
+    'Branded apparel for re-export',
+    'Medical imaging equipment',
+    'Car spare parts (CKD kits)',
+    'Polyester staple fibre',
+  ],
+  empty: ['Empty, clean', 'Empty, awaiting repair', 'Empty, cleared for export', 'Empty, food-grade'],
+  hazmat: [
+    'Sulphuric acid, UN1830 (Class 8)',
+    'Paint & solvents, UN1263 (Class 3)',
+    'Lithium-ion batteries, UN3480 (Class 9)',
+    'LPG cylinders, UN1075 (Class 2.1)',
+    'Sodium hypochlorite, UN1791 (Class 8)',
+    'Aerosols, UN1950 (Class 2.1)',
+  ],
+  pharma: [
+    'Insulin pens, +2…+8 °C',
+    'Vaccines (EPI), +2…+8 °C',
+    'Antibiotics, +15…+25 °C',
+    'Blood test reagents, +2…+8 °C',
+    'Oncology drugs, +2…+8 °C',
+    'Eye drops, +2…+8 °C',
+  ],
+  parcels: [
+    'E-commerce parcels, Lahore North',
+    'E-commerce parcels, Rawalpindi',
+    'Mixed parcels, Islamabad sectors F & G',
+    'Returns for sorting',
+    'Same-day parcels, DHA',
+    'Marketplace orders, Gulberg',
+  ],
+  bulk: ['Wheat, 12.5 % moisture', 'Basmati rice (paddy)', 'Refined sugar', 'Maize (yellow corn)', 'Chickpeas (chana)', 'Rice, IRRI-6'],
 };
 
 export const COMPANIES = [
@@ -92,6 +127,11 @@ export const COMPANIES = [
   { name: 'Meridian Cargo', prefix: 'MRD' },
   { name: 'Polar Cold Chain', prefix: 'PCC' },
   { name: 'Swift Crossdock Lines', prefix: 'SCL' },
+  { name: 'Karakoram Logistics', prefix: 'KRL' },
+  { name: 'SafeChem Transport', prefix: 'SCT' },
+  { name: 'MedLine Logistics', prefix: 'MDL' },
+  { name: 'CityDrop Couriers', prefix: 'CDC' },
+  { name: 'Punjab Grain Carriers', prefix: 'PGC' },
 ];
 
 export const DRIVERS = [
@@ -105,9 +145,31 @@ export const DRIVERS = [
   { name: 'Mehwish Khan', phone: '+92 312 653 0045' },
   { name: 'Arjun Mehta', phone: '+971 55 902 7713' },
   { name: 'Zainab Hussain', phone: '+92 336 118 5520' },
+  { name: 'Asad Mahmood', phone: '+92 300 845 1129' },
+  { name: 'Farah Naz', phone: '+92 322 671 3380' },
+  { name: 'Waqar Younis Malik', phone: '+92 334 502 8816' },
+  { name: 'Tariq Jamil', phone: '+92 301 239 6604' },
+  { name: 'Sana Butt', phone: '+92 315 448 7721' },
+  { name: 'Omar Farooq', phone: '+92 345 120 9937' },
+  { name: 'Kiran Abbasi', phone: '+92 331 707 2245' },
+  { name: 'Yusuf Baig', phone: '+92 302 915 4483' },
 ];
 
-export const OPERATORS = ['Kamran Ali', 'Nadia Shah', 'Faisal Iqbal', 'Rabia Noor', 'Saad Javed', 'Hina Aslam'];
+export const OPERATORS = [
+  'Kamran Ali',
+  'Nadia Shah',
+  'Faisal Iqbal',
+  'Rabia Noor',
+  'Saad Javed',
+  'Hina Aslam',
+  'Adeel Khan',
+  'Maryam Riaz',
+  'Shahid Afridi Khan',
+  'Noman Ashraf',
+  'Ayesha Gul',
+  'Bilal Sheikh',
+  'Zara Hameed',
+];
 
 /** ISO 6346 owner codes (invented) */
 export const OWNER_CODES = ['YRL', 'NTL', 'ATL', 'MRD', 'PCC', 'CSQ', 'IND'];

@@ -22,7 +22,11 @@ A 3D warehouse yard you can watch live: stored containers in their slots, trucks
 | Traffic | Vehicles keep left (as in Pakistan). Trucks reverse into docks from the yard lane. The waiting area is drive-through: in from the lane, out by a road along its north side and down beside zone X. | Trucks never need to turn on the spot, and the paths read like a real yard. |
 | Motion timing | The server builds every movement as a timed script (path + lift/boom steps) in shared code. Clients replay it against the server clock, so every browser shows the same frame and a page reload joins mid-move. | The scene always matches the database. Animation is only the transition between DB states. |
 
-## Campus layout (top view, approx. 200 × 110 m)
+## Campus layout
+
+> **Phase 7 replaced the layout below.** The campus now has 9 departments in two facing rows; see "Phase 7 notes" at the end. The original 3-department sketch is kept for history.
+
+### Original layout (Phases 1–6, approx. 200 × 110 m)
 
 ```
  road ════════════════════════════════════════════════════════════════  (trucks enter/leave here)
@@ -91,3 +95,32 @@ apps/web          React + Vite + TS + Tailwind, R3F + drei, Zustand
 
 - Name: **Yardline**, no agency branding.
 - Scope: one warehouse with **departments** (3 now, expandable). This is not a set of multiple sites.
+
+## Phase 7 notes: facing departments, 9 departments
+
+Asked for on 2026-12-17: departments facing each other across the road, Bonded/Customs first, then all the other departments from the roadmap ("All 9" chosen). Login skipped for now; in-code models improved instead of GLB files.
+
+```
+ public road ═══════════════════════════════════════════════════════════════ (z −172)
+      ║gate (x −103)
+ ┌────╨──────────────────────────── fence ─────────────────────────────────────┐
+ │ ║  BONDED   EMPTY    HAZMAT   PHARMA   PARCELS          (north row, docks face south)
+ │ ║  B1-B3    E1-E2    H1-H2    M1-M2    V1-V3                          ║ loop
+ │ ╠══ north lane (z −110) ═══════════════════════════════════════════════╣ road
+ │ ║  [K][I]   [E]      [H]      [M]      [P]       ← storage strip       ║ (x 124)
+ │ ║  ── median (z −65): kerb, shrubs, lamps ──      waiting stalls W1–W6 ║
+ │ ║  [A][B]            [R]      [X]                                       ║
+ │ ╠══ south lane (z −20) ═══════════════════════════════════════════════╣
+ │    D1-D4             C1-C2    X1-X3     G1 pit  G2 spout
+ │    DRY STORAGE       COLD     CROSS-DOCK  GRAIN (4 silos)   (south row, docks face north)
+ └──────────────────────────────────── fence ───────────────────────────────────┘
+```
+
+- **One table drives cargo.** `CARGO_TYPES` in `packages/shared/src/types.ts` gives every cargo type its department, zone, handler (container handler, pallet forklift or conveyor), truck type, look and unit noun. A new department is: a row in `DEPARTMENTS`, its zones and docks in `layout.ts`, its cargo type in `CARGO_TYPES`, and a building style in `Buildings.tsx`.
+- **Facing rows.** Each row has a lane and a dock face (`ROWS`). Routes are written once and take the row, so trucks and forklifts work the same on both sides. North-row buildings are the south-row builder turned half a turn.
+- **Camera turn.** An orthographic iso camera only sees one side of a building, so the view can turn between north-east and south-west. A department, dock or docked truck turns it automatically.
+- **New vehicles.** Delivery vans (Parcels) and grain tippers (Bulk / Grain). Tippers tip into an intake pit; a conveyor fills silo levels `G-bb-tt`; outbound grain loads from a spout. No forklifts in grain.
+- **Customs.** Bonded containers are `HELD` on arrival. The simulator calls customs every few ticks: documents accepted (cleared), or a forklift moves the container to the inspection bay (zone I) and back once it passes. Only cleared containers are booked for pickup. The container panel shows the customs state; the highlight bar has a "Customs hold" chip.
+- **Seed.** Default is now 180 stored items, so nine departments don't look empty; `npm run db:seed -- 90` gives the old density.
+- **Removed:** the `__yard.preview()` dev script. The live simulator now covers every move it showed, and it would have needed rewriting for the new routes.
+

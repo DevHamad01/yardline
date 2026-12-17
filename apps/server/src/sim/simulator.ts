@@ -3,27 +3,38 @@
  * forklifts moving cargo between trucks and slots. Every step is written to the database first,
  * then pushed to clients as a LiveEvent carrying the changed rows and the vehicle's motion.
  *
+ * Department specifics:
+ * - Grain has no forklifts: tippers tip into the intake pit and lots go to the silos by conveyor;
+ *   outbound lots run from the silo spout into the truck.
+ * - Bonded containers arrive under customs hold. Customs clears them after a while, or first calls
+ *   some in for inspection (a forklift moves them to the inspection bay). Only cleared cargo leaves.
+ *
  * Steps run one at a time on a single queue, so the database is never written concurrently.
  * State lives in the database; only in-flight timers and the last motion per vehicle are in memory.
  */
 import {
+  CARGO_TYPES,
   CONTAINER_TYPE_SIZE,
   DOCK_BY_ID,
+  PALLET_SPOTS,
   PARKING_STALLS,
   SLOT_BY_ID,
   approachSlotToDrop,
   approachSlotToPick,
   approachTruckToDrop,
   approachTruckToPick,
+  countUnits,
   forkliftBuilder,
   forkliftRestPose,
   leaveSlot,
   leaveTruck,
   returnHome,
+  tipperTip,
   truckArrival,
   truckDeparture,
   truckGateToDock,
   truckGateToStall,
+  truckHold,
   truckStallToDock,
   type ContainerType,
   type ForkliftKind,
@@ -32,6 +43,8 @@ import {
   type MotionBuilder,
   type MotionPose,
   type TruckJob,
+  type TruckKind,
+  type TruckType,
 } from '@yardline/shared';
 import type { Server as IOServer } from 'socket.io';
 import type { Db } from '../db.ts';
@@ -41,7 +54,10 @@ import {
   bayKey,
   chooseSlot,
   freeDocks,
+  freeSlots,
   freeStall,
+  hasInboundCargo,
+  isTopOfStack,
   newInboundContainer,
   occupiedSlots,
   pendingPickups,
@@ -52,12 +68,18 @@ import {
 const SEC = 1000;
 const MIN = 60 * SEC;
 const GATE_DWELL = 4 * SEC;
-const ARRIVAL_SPACING = 16 * SEC;
+const ARRIVAL_SPACING = 14 * SEC;
 const RECYCLE_AFTER = 20 * SEC;
 const DELIVER_AFTER = 3 * MIN;
-const MAX_ACTIVE_TRUCKS = 7;
+const MAX_ACTIVE_TRUCKS = 12;
 const LOW_BATTERY = 0.2;
 const ARRIVAL_LEAD = truckArrival().durationMs;
+/** seconds a lot takes to run from the silo spout into a truck */
+const SPOUT_MS = 6 * SEC;
+/** customs: chance per 5-second check that a held container is dealt with, and of inspection */
+const CUSTOMS_RATE = 0.05;
+const INSPECTION_SHARE = 0.4;
+const INSPECTION_MS = [50 * SEC, 110 * SEC] as const;
 
 type Logger = { info: (obj: object, msg?: string) => void; error: (obj: object, msg?: string) => void };
 
@@ -83,13 +105,25 @@ interface EmitInput {
 }
 
 interface Job {
-  type: 'unload' | 'load';
+  type: 'unload' | 'load' | 'move';
   containerId: string;
   containerType: ContainerType;
-  truckId: string;
-  dockId: string;
+  /** truck jobs only */
+  truckId: string | null;
+  dockId: string | null;
+  truckType: TruckKind | null;
+  /** move jobs only: where it goes, and why */
+  toSlotId?: string;
+  reason?: 'inspection' | 'request';
   kind: ForkliftKind;
   departmentId: string;
+}
+
+/** A container someone wants moved to another slot (customs inspection, or a request from the UI). */
+export interface MoveRequest {
+  containerId: string;
+  toSlotId: string;
+  reason: 'inspection' | 'request';
 }
 
 export class Simulator {
@@ -103,6 +137,12 @@ export class Simulator {
   private readonly reserved = new Map<string, string>();
   /** forklift id → job in progress */
   private readonly working = new Map<string, Job>();
+  /** trucks being worked by the grain conveyor */
+  private readonly conveying = new Set<string>();
+  /** containers waiting for a forklift to move them, by container id */
+  private readonly moves = new Map<string, MoveRequest>();
+  /** container id → when its customs inspection started */
+  private readonly inspections = new Map<string, number>();
   /** truck id → number of containers it had when its unloading/loading phase started */
   private readonly jobTotals = new Map<string, number>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
@@ -140,7 +180,8 @@ export class Simulator {
 
   // ---- plumbing ------------------------------------------------------------------------------
 
-  private run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  /** Run a step on the simulator's queue (also used by the API for user actions). */
+  run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     const p = this.queue.then(fn).catch((err: unknown) => {
       this.log.error({ err }, 'simulator step failed');
       return undefined;
@@ -168,7 +209,7 @@ export class Simulator {
     return m ? { ...m.end } : forkliftRestPose(kind, Math.max(0, this.forkliftOrder.indexOf(id)));
   }
 
-  private async emit(e: EmitInput) {
+  async emit(e: EmitInput) {
     const db = this.db;
     const [movement, containers, trucks, forklifts, docks, shipments] = await Promise.all([
       e.movement ? db.movement.create({ data: { ...e.movement, at: new Date() } }) : null,
@@ -205,6 +246,11 @@ export class Simulator {
     return (await this.db.shipment.findMany({ where: { containerId: { in: containerIds } }, select: { id: true } })).map((s) => s.id);
   }
 
+  /** "MSKU 482910-3" for one unit, "3 pallets" for several */
+  private describe(rows: { id: string; type: string }[]) {
+    return rows.length === 1 ? rows[0].id : countUnits(rows[0]?.type ?? 'Pallet', rows.length);
+  }
+
   // ---- recovery after a restart -------------------------------------------------------------
 
   /** Settle anything a previous run left half-done (in-memory timers are gone). */
@@ -228,6 +274,8 @@ export class Simulator {
       }
       await this.db.forklift.update({ where: { id: f.id }, data: { status: 'IDLE', containerId: null } });
     }
+    // inspections in progress restart their clock
+    for (const c of await this.db.container.findMany({ where: { customs: 'INSPECTION' }, select: { id: true } })) this.inspections.set(c.id, Date.now());
   }
 
   // ---- the heartbeat ---------------------------------------------------------------------------
@@ -257,11 +305,10 @@ export class Simulator {
           await this.routeFromGate(t.id, takenDocks, takenStalls);
           break;
         case 'WAITING': {
-          const dept = await truckDepartment(this.db, t.id, t.type);
-          const dock = freeDocks(dept, takenDocks)[0];
+          const dock = await this.dockFor(t.id, takenDocks);
           if (dock) {
-            takenDocks.add(dock.id);
-            await this.stallToDock(t.id, dock.id);
+            takenDocks.add(dock);
+            await this.stallToDock(t.id, dock);
           }
           break;
         }
@@ -285,10 +332,21 @@ export class Simulator {
     }
 
     await this.assignJobs();
-    if (this.ticks % 5 === 0) await this.chargeAndDeliver();
+    if (this.ticks % 5 === 0) {
+      await this.chargeAndDeliver();
+      await this.customs();
+    }
   }
 
   // ---- trucks ------------------------------------------------------------------------------------
+
+  /** A free dock for this truck's department and purpose (grain receives and dispatches at different docks). */
+  private async dockFor(truckId: string, takenDocks: Set<string>) {
+    const dept = await truckDepartment(this.db, truckId);
+    const purpose = (await hasInboundCargo(this.db, truckId)) ? 'in' : 'out';
+    const docks = freeDocks(dept, takenDocks, purpose);
+    return docks.length ? this.r.pick(docks).id : null;
+  }
 
   private async startArrival(truckId: string) {
     const t = await this.db.truck.update({ where: { id: truckId }, data: { eta: new Date(Date.now() + ARRIVAL_LEAD) } });
@@ -309,7 +367,7 @@ export class Simulator {
     const cargo = await this.db.container.findMany({ where: { truckId, status: 'EXPECTED' } });
     await this.db.container.updateMany({ where: { truckId, status: 'EXPECTED' }, data: { status: 'ARRIVED' } });
     await this.db.shipment.updateMany({ where: { inboundTruckId: truckId, actualArrival: null }, data: { actualArrival: now } });
-    const what = cargo.length ? `with ${cargo.length === 1 ? cargo[0].id : `${cargo.length} pallets`}` : 'to collect cargo';
+    const what = cargo.length ? `with ${this.describe(cargo)}` : 'to collect cargo';
     await this.emit({
       movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_ARRIVED', from: 'Road', to: 'Gate', message: `${t.plateNumber} arrived at the gate ${what}`, truckId: t.id, containerId: cargo[0]?.id ?? null },
       trucks: [t.id],
@@ -327,18 +385,17 @@ export class Simulator {
 
   private async routeFromGate(truckId: string, takenDocks: Set<string>, takenStalls: Set<string>) {
     const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
-    const dept = await truckDepartment(this.db, t.id, t.type);
-    const docks = freeDocks(dept, takenDocks);
-    if (docks.length) {
-      const dock = this.r.pick(docks);
-      takenDocks.add(dock.id);
-      await this.db.truck.update({ where: { id: t.id }, data: { status: 'DOCKING', dockId: dock.id, stallId: null } });
-      const m = this.motion(truckGateToDock(dock.id), 'truck', t.id);
+    const dockId = await this.dockFor(t.id, takenDocks);
+    if (dockId) {
+      const dock = DOCK_BY_ID.get(dockId)!;
+      takenDocks.add(dockId);
+      await this.db.truck.update({ where: { id: t.id }, data: { status: 'DOCKING', dockId, stallId: null } });
+      const m = this.motion(truckGateToDock(dockId, t.type as TruckKind), 'truck', t.id);
       this.busy.add(t.id);
       await this.emit({
-        movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_DOCKING', from: 'Gate', to: dock.id, message: `${t.plateNumber} heading to dock ${dock.label}`, truckId: t.id },
+        movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_DOCKING', from: 'Gate', to: dockId, message: `${t.plateNumber} heading to dock ${dock.label}`, truckId: t.id },
         trucks: [t.id],
-        docks: [dock.id],
+        docks: [dockId],
         motions: [m],
       });
       this.later(m.durationMs, () => this.docked(t.id));
@@ -364,7 +421,7 @@ export class Simulator {
     const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
     const stallId = t.stallId ?? PARKING_STALLS[0].id;
     await this.db.truck.update({ where: { id: t.id }, data: { status: 'DOCKING', dockId, stallId: null } });
-    const m = this.motion(truckStallToDock(stallId, dockId), 'truck', t.id);
+    const m = this.motion(truckStallToDock(stallId, dockId, t.type as TruckKind), 'truck', t.id);
     this.busy.add(t.id);
     await this.emit({
       movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_DOCKING', from: stallId, to: dockId, message: `${t.plateNumber} leaving ${stallId} for dock ${DOCK_BY_ID.get(dockId)?.label ?? dockId}`, truckId: t.id },
@@ -385,13 +442,18 @@ export class Simulator {
       await this.db.truck.update({ where: { id: truckId }, data: { status: 'UNLOADING', progress: 0 } });
       this.jobTotals.set(truckId, cargo.length);
       await this.emit({
-        movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_DOCKED', from: 'Yard', to: t.dockId, message: `${t.plateNumber} docked at ${t.dockId}, unloading ${cargo.length === 1 ? cargo[0].id : `${cargo.length} pallets`}`, truckId: t.id, containerId: cargo[0].id },
+        movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_DOCKED', from: 'Yard', to: t.dockId, message: `${t.plateNumber} docked at ${t.dockId}, unloading ${this.describe(cargo)}`, truckId: t.id, containerId: cargo[0].id },
         trucks: [t.id],
         containers: cargo.map((c) => c.id),
       });
+      if (this.isConveyor(cargo[0].type)) await this.conveyorUnload(truckId);
       return;
     }
     await this.startLoadingOrLeave(truckId, 'docked');
+  }
+
+  private isConveyor(type: string) {
+    return CARGO_TYPES[type as ContainerType]?.handler === 'CONVEYOR';
   }
 
   private async startLoadingOrLeave(truckId: string, why: 'docked' | 'unloaded') {
@@ -407,11 +469,12 @@ export class Simulator {
           type: why === 'docked' ? 'TRUCK_DOCKED' : 'TRUCK_LOADING',
           from: why === 'docked' ? 'Yard' : null,
           to: t.dockId,
-          message: `${t.plateNumber} ${why === 'docked' ? `docked at ${t.dockId}, ` : ''}loading ${pickups.length === 1 ? pickups[0].id : `${pickups.length} pallets`}`,
+          message: `${t.plateNumber} ${why === 'docked' ? `docked at ${t.dockId}, ` : ''}loading ${this.describe(pickups)}`,
           truckId: t.id,
         },
         trucks: [t.id],
       });
+      if (this.isConveyor(pickups[0].type)) await this.conveyorLoad(truckId);
       return;
     }
     await this.depart(truckId);
@@ -420,14 +483,17 @@ export class Simulator {
   /** Unloading/loading finished? Then move on. */
   private async checkTruckDone(truckId: string) {
     const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
-    const inFlight = [...this.working.values()].some((j) => j.truckId === truckId);
+    const inFlight = [...this.working.values()].some((j) => j.truckId === truckId) || this.conveying.has(truckId);
     if (inFlight) return;
     if (t.status === 'UNLOADING') {
-      const left = await this.db.container.count({ where: { truckId, status: { in: ['ARRIVED', 'UNLOADING', 'EXPECTED'] } } });
-      if (!left) await this.startLoadingOrLeave(truckId, 'unloaded');
+      const left = await this.db.container.findMany({ where: { truckId, status: { in: ['ARRIVED', 'UNLOADING', 'EXPECTED'] } } });
+      if (!left.length) await this.startLoadingOrLeave(truckId, 'unloaded');
+      // after a restart the conveyor has to pick up where it left off
+      else if (this.isConveyor(left[0].type)) await this.conveyorUnload(truckId);
     } else if (t.status === 'LOADING') {
-      const left = await this.db.container.count({ where: { slotId: { not: null }, shipments: { some: { outboundTruckId: truckId, actualDeparture: null } } } });
-      if (!left) await this.depart(truckId);
+      const left = await this.db.container.findMany({ where: { slotId: { not: null }, shipments: { some: { outboundTruckId: truckId, actualDeparture: null } } } });
+      if (!left.length) await this.depart(truckId);
+      else if (this.isConveyor(left[0].type)) await this.conveyorLoad(truckId);
     }
   }
 
@@ -467,7 +533,7 @@ export class Simulator {
     await this.db.truck.update({ where: { id: truckId }, data: { status: 'DEPARTING', progress: 1, destination } });
     t.destination = destination;
     this.jobTotals.delete(truckId);
-    const m = this.motion(truckDeparture(t.dockId), 'truck', t.id);
+    const m = this.motion(truckDeparture(t.dockId, t.type as TruckKind), 'truck', t.id);
     this.busy.add(t.id);
     await this.emit({
       movement: {
@@ -476,7 +542,7 @@ export class Simulator {
         type: 'TRUCK_DEPARTED',
         from: t.dockId,
         to: t.destination,
-        message: ids.length ? `${t.plateNumber} left ${t.dockId} for ${t.destination} with ${ids.length === 1 ? ids[0] : `${ids.length} pallets`}` : `${t.plateNumber} left ${t.dockId} empty`,
+        message: ids.length ? `${t.plateNumber} left ${t.dockId} for ${t.destination} with ${this.describe(loaded)}` : `${t.plateNumber} left ${t.dockId} empty`,
         truckId: t.id,
         containerId: ids[0] ?? null,
       },
@@ -506,34 +572,45 @@ export class Simulator {
   private async bookTrip(truckId: string) {
     const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
     const locked = await this.lockedBays();
-    const plan = await planTrip(this.db, t.type as 'CONTAINER_CHASSIS' | 'BOX_TRUCK', this.r, locked, new Set(this.reserved.keys()));
+    const plan = await planTrip(this.db, t.type as TruckType, this.r, locked, new Set(this.reserved.keys()));
     const eta = new Date(Date.now() + this.r.int(25, 80) * SEC);
-    const created: string[] = [];
+    await this.createTrip(t.id, plan, eta);
+  }
+
+  /** Write a planned trip: inbound containers + shipments, pickups booked onto the truck. */
+  async createTrip(truckId: string, plan: { departmentId: string; origin: string; destination: string; inbound: ContainerType[]; pickups: string[] }, eta: Date) {
+    const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
+    const created: { id: string; type: string }[] = [];
     for (const type of plan.inbound) {
       const row = await newInboundContainer(this.db, type, plan.origin, t.id, this.r);
       await this.db.container.create({ data: row });
       await this.db.shipment.create({
         data: { id: await this.newShipmentId(), containerId: row.id, inboundTruckId: t.id, origin: row.origin, destination: row.destination, plannedArrival: eta },
       });
-      created.push(row.id);
+      created.push({ id: row.id, type });
     }
     const pickupShipments: string[] = [];
+    const pickedRows: { id: string; type: string }[] = [];
     for (const id of plan.pickups) {
-      const s = await this.db.shipment.findFirst({ where: { containerId: id }, orderBy: { plannedArrival: 'desc' } });
+      const s = await this.db.shipment.findFirst({ where: { containerId: id }, orderBy: { plannedArrival: 'desc' }, include: { container: { select: { type: true } } } });
       if (!s) continue;
       await this.db.shipment.update({ where: { id: s.id }, data: { outboundTruckId: t.id, plannedDeparture: new Date(eta.getTime() + 25 * MIN) } });
       pickupShipments.push(s.id);
+      pickedRows.push({ id, type: s.container.type });
     }
-    await this.db.truck.update({ where: { id: t.id }, data: { status: 'EN_ROUTE', eta, origin: plan.origin, destination: plan.destination, progress: 0 } });
-    const parts = [created.length ? `delivering ${created.length === 1 ? created[0] : `${created.length} pallets`}` : '', plan.pickups.length ? `collecting ${plan.pickups.length === 1 ? plan.pickups[0] : `${plan.pickups.length} pallets`}` : ''].filter(Boolean);
+    await this.db.truck.update({
+      where: { id: t.id },
+      data: { status: 'EN_ROUTE', eta, origin: plan.origin, destination: plan.destination, progress: 0, departmentId: plan.departmentId },
+    });
+    const parts = [created.length ? `delivering ${this.describe(created)}` : '', pickedRows.length ? `collecting ${this.describe(pickedRows)}` : ''].filter(Boolean);
     await this.emit({
       movement: { entityKind: 'truck', entityId: t.id, type: 'TRUCK_SCHEDULED', from: plan.origin, to: 'Gate', message: `${t.plateNumber} booked from ${plan.origin}: ${parts.join(', ') || 'empty run'}`, truckId: t.id },
       trucks: [t.id],
-      containers: [...created, ...plan.pickups],
-      shipments: [...(await this.shipmentIds(created)), ...pickupShipments],
+      containers: [...created.map((c) => c.id), ...plan.pickups],
+      shipments: [...(await this.shipmentIds(created.map((c) => c.id))), ...pickupShipments],
     });
-    for (const id of created)
-      await this.emit({ movement: { entityKind: 'container', entityId: id, type: 'CONTAINER_EXPECTED', from: plan.origin, to: 'Yardline Hub', message: `${id} booked from ${plan.origin} on ${t.plateNumber}`, containerId: id, truckId: t.id } });
+    for (const c of created)
+      await this.emit({ movement: { entityKind: 'container', entityId: c.id, type: 'CONTAINER_EXPECTED', from: plan.origin, to: 'Yardline Hub', message: `${c.id} booked from ${plan.origin} on ${t.plateNumber}`, containerId: c.id, truckId: t.id } });
   }
 
   /** Next shipment number after the highest in use (SHP-240100, SHP-240101, ...). */
@@ -543,6 +620,70 @@ export class Simulator {
     return `SHP-${max + 1}`;
   }
 
+  // ---- grain: conveyor instead of forklifts ------------------------------------------------------
+
+  /** Tip the load into the intake pit; the conveyor carries each lot up into a silo. */
+  private async conveyorUnload(truckId: string) {
+    if (this.conveying.has(truckId)) return;
+    const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
+    const lots = await this.db.container.findMany({ where: { truckId, status: 'UNLOADING' } });
+    if (!t.dockId || !lots.length) return;
+    this.conveying.add(truckId);
+    const m = this.motion(tipperTip(t.dockId), 'truck', t.id);
+    await this.emit({
+      movement: { entityKind: 'container', entityId: lots[0].id, type: 'CONTAINER_UNLOADING', from: t.plateNumber, to: t.dockId, message: `${t.plateNumber} tipping ${this.describe(lots)} into the intake pit at ${t.dockId}`, containerId: lots[0].id, truckId: t.id },
+      trucks: [t.id],
+      motions: [m],
+    });
+    this.later(m.durationMs, async () => {
+      const occupied = await occupiedSlots(this.db);
+      for (const lot of lots) {
+        const slot = chooseSlot(lot.type as ContainerType, occupied, new Set(this.reserved.keys()), new Set(), this.r);
+        if (!slot) continue; // silos full: the lot stays on the truck and the conveyor tries again
+        occupied.set(slot.id, lot.id);
+        await this.db.container.update({ where: { id: lot.id }, data: { slotId: slot.id, status: 'STORED', truckId: null } });
+        await this.emit({
+          movement: { entityKind: 'container', entityId: lot.id, type: 'CONTAINER_STORED', from: t.dockId, to: slot.id, message: `${lot.id} conveyed into silo ${slot.bay} (${slot.id})`, containerId: lot.id, truckId: t.id },
+          containers: [lot.id],
+        });
+      }
+      await this.updateProgress(truckId);
+      await this.emit({ trucks: [truckId] });
+      this.conveying.delete(truckId);
+    });
+  }
+
+  /** Run each booked lot from the silo spout into the truck, one after another. */
+  private async conveyorLoad(truckId: string) {
+    if (this.conveying.has(truckId)) return;
+    const t = await this.db.truck.findUniqueOrThrow({ where: { id: truckId } });
+    const lots = await this.db.container.findMany({ where: { slotId: { not: null }, shipments: { some: { outboundTruckId: truckId, actualDeparture: null } } } });
+    if (!t.dockId || !lots.length) return;
+    this.conveying.add(truckId);
+    const m = this.motion(truckHold(t.dockId, t.type as TruckKind, SPOUT_MS * lots.length), 'truck', t.id);
+    await this.emit({ trucks: [t.id], motions: [m] });
+    lots.forEach((lot, i) => {
+      this.later(SPOUT_MS * i, async () => {
+        const from = lot.slotId;
+        await this.db.container.update({ where: { id: lot.id }, data: { slotId: null, status: 'LOADING' } });
+        await this.emit({
+          movement: { entityKind: 'container', entityId: lot.id, type: 'CONTAINER_LOADING', from, to: t.dockId, message: `${lot.id} running from the silo spout into ${t.plateNumber}`, containerId: lot.id, truckId: t.id },
+          containers: [lot.id],
+        });
+      });
+      this.later(SPOUT_MS * (i + 1), async () => {
+        await this.db.container.update({ where: { id: lot.id }, data: { truckId } });
+        await this.updateProgress(truckId);
+        await this.emit({
+          movement: { entityKind: 'container', entityId: lot.id, type: 'CONTAINER_LOADED', from: 'Silo', to: t.plateNumber, message: `${lot.id} loaded onto ${t.plateNumber} at ${t.dockId}`, containerId: lot.id, truckId: t.id },
+          containers: [lot.id],
+          trucks: [truckId],
+        });
+        if (i === lots.length - 1) this.conveying.delete(truckId);
+      });
+    });
+  }
+
   // ---- forklift jobs ---------------------------------------------------------------------------
 
   /** Bays with work in progress: nothing may be stacked onto or picked from them meanwhile. */
@@ -550,6 +691,8 @@ export class Simulator {
     const locked = new Set<string>();
     for (const slotId of this.reserved.keys()) locked.add(bayKey(SLOT_BY_ID.get(slotId)!));
     for (const c of await pendingPickups(this.db)) locked.add(bayKey(SLOT_BY_ID.get(c.slotId!)!));
+    for (const j of this.working.values()) if (j.toSlotId) locked.add(bayKey(SLOT_BY_ID.get(j.toSlotId)!));
+    for (const mv of this.moves.values()) locked.add(bayKey(SLOT_BY_ID.get(mv.toSlotId)!));
     return locked;
   }
 
@@ -564,16 +707,30 @@ export class Simulator {
           ? await this.db.container.findMany({ where: { truckId: t.id, status: 'UNLOADING' } })
           : await this.db.container.findMany({ where: { slotId: { not: null }, shipments: { some: { outboundTruckId: t.id, actualDeparture: null } } } });
       for (const c of containers) {
-        if (assigned.has(c.id)) continue;
+        const handler = CARGO_TYPES[c.type as ContainerType]?.handler ?? 'HEAVY';
+        if (assigned.has(c.id) || handler === 'CONVEYOR') continue;
         jobs.push({
           type: t.status === 'UNLOADING' ? 'unload' : 'load',
           containerId: c.id,
           containerType: c.type as ContainerType,
           truckId: t.id,
           dockId: dock.id,
-          kind: c.type === 'Pallet' ? 'LIGHT' : 'HEAVY',
+          truckType: t.type as TruckKind,
+          kind: handler,
           departmentId: dock.departmentId,
         });
+      }
+    }
+    // moves wait until nothing is stacked on top of the container
+    if (this.moves.size) {
+      const occupied = await occupiedSlots(this.db);
+      for (const mv of this.moves.values()) {
+        if (assigned.has(mv.containerId)) continue;
+        const c = await this.db.container.findUnique({ where: { id: mv.containerId } });
+        if (!c?.slotId || !isTopOfStack(c.slotId, occupied)) continue;
+        const handler = CARGO_TYPES[c.type as ContainerType]?.handler;
+        if (!handler || handler === 'CONVEYOR') continue;
+        jobs.push({ type: 'move', containerId: c.id, containerType: c.type as ContainerType, truckId: null, dockId: null, truckType: null, toSlotId: mv.toSlotId, reason: mv.reason, kind: handler, departmentId: c.departmentId });
       }
     }
     return jobs;
@@ -581,6 +738,7 @@ export class Simulator {
 
   /** Jobs a truck can take at once: one container per chassis, two forklifts at a box truck. */
   private truckHasRoom(job: Job) {
+    if (!job.truckId) return true;
     const n = [...this.working.values()].filter((j) => j.truckId === job.truckId).length;
     return n < (job.kind === 'LIGHT' ? 2 : 1);
   }
@@ -605,15 +763,19 @@ export class Simulator {
 
   private palletIndex(job: Job) {
     const others = [...this.working.values()].filter((j) => j.truckId === job.truckId).length;
-    return others * 3 + 1;
+    const spots = PALLET_SPOTS[job.truckType ?? 'BOX_TRUCK'];
+    return spots >= 7 ? others * 3 + 1 : others % spots;
   }
 
   private async startJob(forkliftId: string, job: Job): Promise<boolean> {
     const f = await this.db.forklift.findUniqueOrThrow({ where: { id: forkliftId } });
     const kind = f.kind as ForkliftKind;
     const size = CONTAINER_TYPE_SIZE[job.containerType];
-    const tj: TruckJob = { kind, dockId: job.dockId, size, palletIndex: this.palletIndex(job) };
-    const plate = await this.plateOf(job.truckId);
+
+    if (job.type === 'move') return this.startMove(f.id, kind, job);
+
+    const tj: TruckJob = { kind, dockId: job.dockId!, size, palletIndex: this.palletIndex(job), truckType: job.truckType ?? undefined };
+    const plate = await this.plateOf(job.truckId!);
 
     if (job.type === 'unload') {
       const occupied = await occupiedSlots(this.db);
@@ -662,17 +824,17 @@ export class Simulator {
     const slot = SLOT_BY_ID.get(slotId)!;
     await this.db.container.update({ where: { id: job.containerId }, data: { truckId: null } });
     await this.db.forklift.update({ where: { id: f.id }, data: { status: 'CARRYING' } });
-    await this.updateProgress(job.truckId);
+    await this.updateProgress(job.truckId!);
     const b = forkliftBuilder(kind, prev.end);
     leaveTruck(b, tj, true);
     approachSlotToDrop(b, kind, slot, size);
     const m2 = this.motion(b, 'forklift', f.id);
-    const plate = await this.plateOf(job.truckId);
+    const plate = await this.plateOf(job.truckId!);
     await this.emit({
       movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_UNLOADING', from: plate, to: f.code, message: `${f.code} lifted ${job.containerId} off ${plate} at ${job.dockId}`, containerId: job.containerId, truckId: job.truckId },
       containers: [job.containerId],
       forklifts: [f.id],
-      trucks: [job.truckId],
+      trucks: [job.truckId!],
       motions: [m2],
     });
     this.later(m2.durationMs, () => this.unloadStored(f.id, job, slotId, m2));
@@ -683,14 +845,15 @@ export class Simulator {
     const kind = f.kind as ForkliftKind;
     const size = CONTAINER_TYPE_SIZE[job.containerType];
     await this.db.forklift.update({ where: { id: f.id }, data: { status: 'RETURNING', containerId: null, battery: Math.max(0, f.battery - this.r.int(2, 5) / 100) } });
-    await this.db.container.update({ where: { id: job.containerId }, data: { slotId, status: 'STORED' } });
+    const c = await this.db.container.update({ where: { id: job.containerId }, data: { slotId, status: 'STORED' } });
     this.reserved.delete(slotId);
     this.working.delete(f.id);
     const b = forkliftBuilder(kind, prev.end);
     leaveSlot(b, kind, SLOT_BY_ID.get(slotId)!, size, false);
     const m3 = this.motion(b, 'forklift', f.id);
+    const held = c.customs === 'HELD' ? ' under customs hold' : '';
     await this.emit({
-      movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_STORED', from: job.dockId, to: slotId, message: `${job.containerId} stored in ${slotId} by ${f.code}`, containerId: job.containerId, truckId: job.truckId },
+      movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_STORED', from: job.dockId, to: slotId, message: `${job.containerId} stored in ${slotId} by ${f.code}${held}`, containerId: job.containerId, truckId: job.truckId },
       containers: [job.containerId],
       forklifts: [f.id],
       motions: [m3],
@@ -704,7 +867,7 @@ export class Simulator {
     const size = CONTAINER_TYPE_SIZE[job.containerType];
     await this.db.container.update({ where: { id: job.containerId }, data: { slotId: null } });
     await this.db.forklift.update({ where: { id: f.id }, data: { status: 'CARRYING' } });
-    await this.updateProgress(job.truckId);
+    await this.updateProgress(job.truckId!);
     const b = forkliftBuilder(kind, prev.end);
     leaveSlot(b, kind, SLOT_BY_ID.get(slotId)!, size, true);
     approachTruckToDrop(b, tj);
@@ -713,7 +876,7 @@ export class Simulator {
       movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_LOADING', from: slotId, to: f.code, message: `${f.code} picked ${job.containerId} from ${slotId}`, containerId: job.containerId, truckId: job.truckId },
       containers: [job.containerId],
       forklifts: [f.id],
-      trucks: [job.truckId],
+      trucks: [job.truckId!],
       motions: [m2],
     });
     this.later(m2.durationMs, () => this.loadDone(f.id, job, tj, m2));
@@ -725,16 +888,94 @@ export class Simulator {
     await this.db.forklift.update({ where: { id: f.id }, data: { status: 'RETURNING', containerId: null, battery: Math.max(0, f.battery - this.r.int(2, 5) / 100) } });
     await this.db.container.update({ where: { id: job.containerId }, data: { truckId: job.truckId } });
     this.working.delete(f.id);
-    await this.updateProgress(job.truckId);
+    await this.updateProgress(job.truckId!);
     const b = forkliftBuilder(kind, prev.end);
     leaveTruck(b, tj, false);
     const m3 = this.motion(b, 'forklift', f.id);
-    const plate = await this.plateOf(job.truckId);
+    const plate = await this.plateOf(job.truckId!);
     await this.emit({
       movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_LOADED', from: f.code, to: plate, message: `${job.containerId} loaded onto ${plate} at ${job.dockId}`, containerId: job.containerId, truckId: job.truckId },
       containers: [job.containerId],
       forklifts: [f.id],
-      trucks: [job.truckId],
+      trucks: [job.truckId!],
+      motions: [m3],
+    });
+    this.later(m3.durationMs, () => this.afterJob(f.id));
+  }
+
+  // ---- slot-to-slot moves (customs inspection, user requests) -----------------------------------
+
+  /** Queue a move; the department's forklift picks it up when free. */
+  requestMove(req: MoveRequest) {
+    this.moves.set(req.containerId, req);
+  }
+
+  private async startMove(forkliftId: string, kind: ForkliftKind, job: Job): Promise<boolean> {
+    const f = await this.db.forklift.findUniqueOrThrow({ where: { id: forkliftId } });
+    const c = await this.db.container.findUnique({ where: { id: job.containerId } });
+    const from = c?.slotId ? SLOT_BY_ID.get(c.slotId) : undefined;
+    if (!c || !from || !job.toSlotId) {
+      this.moves.delete(job.containerId);
+      return false;
+    }
+    this.moves.delete(job.containerId);
+    this.reserved.set(job.toSlotId, c.id);
+    this.working.set(f.id, job);
+    this.busy.add(f.id);
+    const size = CONTAINER_TYPE_SIZE[job.containerType];
+    const b = forkliftBuilder(kind, this.forkliftPose(f.id, kind));
+    approachSlotToPick(b, kind, from, size);
+    const m1 = this.motion(b, 'forklift', f.id);
+    await this.db.forklift.update({ where: { id: f.id }, data: { status: 'TO_PICKUP', containerId: c.id } });
+    const why = job.reason === 'inspection' ? 'for customs inspection' : 'as requested';
+    await this.emit({
+      movement: { entityKind: 'forklift', entityId: f.id, type: 'FORKLIFT_ASSIGNED', from: from.id, to: job.toSlotId, message: `${f.code} sent to move ${c.id} from ${from.id} to ${job.toSlotId} ${why}`, containerId: c.id },
+      forklifts: [f.id],
+      motions: [m1],
+    });
+    this.later(m1.durationMs, () => this.movePicked(f.id, job, from.id, m1));
+    return true;
+  }
+
+  private async movePicked(forkliftId: string, job: Job, fromId: string, prev: Motion) {
+    const f = await this.db.forklift.findUniqueOrThrow({ where: { id: forkliftId } });
+    const kind = f.kind as ForkliftKind;
+    const size = CONTAINER_TYPE_SIZE[job.containerType];
+    await this.db.container.update({ where: { id: job.containerId }, data: { slotId: null } });
+    await this.db.forklift.update({ where: { id: f.id }, data: { status: 'CARRYING' } });
+    const b = forkliftBuilder(kind, prev.end);
+    leaveSlot(b, kind, SLOT_BY_ID.get(fromId)!, size, true);
+    approachSlotToDrop(b, kind, SLOT_BY_ID.get(job.toSlotId!)!, size);
+    const m2 = this.motion(b, 'forklift', f.id);
+    await this.emit({
+      movement: { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_MOVING', from: fromId, to: job.toSlotId, message: `${f.code} lifted ${job.containerId} out of ${fromId}`, containerId: job.containerId },
+      containers: [job.containerId],
+      forklifts: [f.id],
+      motions: [m2],
+    });
+    this.later(m2.durationMs, () => this.moveDone(f.id, job, fromId, m2));
+  }
+
+  private async moveDone(forkliftId: string, job: Job, fromId: string, prev: Motion) {
+    const f = await this.db.forklift.findUniqueOrThrow({ where: { id: forkliftId } });
+    const kind = f.kind as ForkliftKind;
+    const size = CONTAINER_TYPE_SIZE[job.containerType];
+    const to = job.toSlotId!;
+    const inspection = job.reason === 'inspection';
+    await this.db.forklift.update({ where: { id: f.id }, data: { status: 'RETURNING', containerId: null, battery: Math.max(0, f.battery - this.r.int(1, 3) / 100) } });
+    await this.db.container.update({ where: { id: job.containerId }, data: { slotId: to, status: 'STORED', ...(inspection ? { customs: 'INSPECTION' } : {}) } });
+    if (inspection) this.inspections.set(job.containerId, Date.now());
+    this.reserved.delete(to);
+    this.working.delete(f.id);
+    const b = forkliftBuilder(kind, prev.end);
+    leaveSlot(b, kind, SLOT_BY_ID.get(to)!, size, false);
+    const m3 = this.motion(b, 'forklift', f.id);
+    await this.emit({
+      movement: inspection
+        ? { entityKind: 'container', entityId: job.containerId, type: 'CUSTOMS_INSPECTION', from: fromId, to, message: `${job.containerId} in the customs inspection bay (${to})`, containerId: job.containerId }
+        : { entityKind: 'container', entityId: job.containerId, type: 'CONTAINER_MOVED', from: fromId, to, message: `${job.containerId} moved from ${fromId} to ${to} by ${f.code}`, containerId: job.containerId },
+      containers: [job.containerId],
+      forklifts: [f.id],
       motions: [m3],
     });
     this.later(m3.durationMs, () => this.afterJob(f.id));
@@ -764,6 +1005,47 @@ export class Simulator {
         forklifts: [f.id],
       });
     });
+  }
+
+  // ---- customs ---------------------------------------------------------------------------------
+
+  /** Held containers get cleared or called in for inspection; inspections finish after a while. */
+  private async customs() {
+    const now = Date.now();
+    for (const [id, since] of this.inspections) {
+      if (now - since < INSPECTION_MS[0] + (id.charCodeAt(id.length - 1) % 7) * ((INSPECTION_MS[1] - INSPECTION_MS[0]) / 7)) continue;
+      this.inspections.delete(id);
+      await this.clearCustoms(id, 'Inspection passed');
+    }
+    const held = await this.db.container.findMany({ where: { customs: 'HELD', status: 'STORED', slotId: { not: null } } });
+    if (!held.length) return;
+    const occupied = await occupiedSlots(this.db);
+    const locked = await this.lockedBays();
+    for (const c of held) {
+      if (this.moves.has(c.id) || this.r.next() > CUSTOMS_RATE) continue;
+      const bay = this.r.next() < INSPECTION_SHARE ? freeSlots('I', occupied, new Set(this.reserved.keys()), locked)[0] : undefined;
+      if (bay && isTopOfStack(c.slotId!, occupied)) {
+        this.requestMove({ containerId: c.id, toSlotId: bay.id, reason: 'inspection' });
+        locked.add(bayKey(bay));
+        await this.emit({
+          movement: { entityKind: 'container', entityId: c.id, type: 'CUSTOMS_CALLED', from: c.slotId, to: bay.id, message: `Customs called ${c.id} in for inspection`, containerId: c.id },
+        });
+      } else await this.clearCustoms(c.id, 'Documents accepted');
+    }
+  }
+
+  /** Mark a bonded container as cleared (also used by the "Release hold" action). */
+  async clearCustoms(containerId: string, why = 'Released') {
+    const c = await this.db.container.findUnique({ where: { id: containerId } });
+    if (!c || c.customs === 'CLEARED' || c.customs === null) return false;
+    await this.db.container.update({ where: { id: containerId }, data: { customs: 'CLEARED' } });
+    this.inspections.delete(containerId);
+    if (this.moves.get(containerId)?.reason === 'inspection') this.moves.delete(containerId);
+    await this.emit({
+      movement: { entityKind: 'container', entityId: containerId, type: 'CUSTOMS_CLEARED', from: 'Customs', to: c.slotId, message: `${containerId} cleared by customs (${why.toLowerCase()})`, containerId },
+      containers: [containerId],
+    });
+    return true;
   }
 
   // ---- slow housekeeping (every 5 s) --------------------------------------------------------------

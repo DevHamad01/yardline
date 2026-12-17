@@ -24,24 +24,66 @@ export const TRUCK_STATUSES = [
 ] as const;
 export type TruckStatus = (typeof TRUCK_STATUSES)[number];
 
-export type TruckType = 'CONTAINER_CHASSIS' | 'BOX_TRUCK';
+export type TruckType = 'CONTAINER_CHASSIS' | 'BOX_TRUCK' | 'VAN' | 'TIPPER';
 export type ForkliftKind = 'HEAVY' | 'LIGHT';
 export type ForkliftStatus = 'IDLE' | 'TO_PICKUP' | 'CARRYING' | 'RETURNING' | 'CHARGING';
+
+/** Who moves a cargo unit between truck and storage. Grain goes by conveyor, not forklift. */
+export type Handler = ForkliftKind | 'CONVEYOR';
+
+/** Customs state of a bonded container. */
+export const CUSTOMS_STATUSES = ['HELD', 'INSPECTION', 'CLEARED'] as const;
+export type CustomsStatus = (typeof CUSTOMS_STATUSES)[number];
 
 export type ContainerType =
   | '20ft Dry'
   | '40ft Dry'
   | '40ft High Cube'
   | '20ft Reefer'
-  | 'Pallet';
+  | 'Pallet'
+  | '20ft Bonded'
+  | '20ft Empty'
+  | 'Hazmat Pallet'
+  | 'Pharma Pallet'
+  | 'Parcel Cage'
+  | 'Bulk Lot';
 
-export const CONTAINER_TYPE_SIZE: Record<ContainerType, ContainerSize> = {
-  '20ft Dry': '20ft',
-  '40ft Dry': '40ft',
-  '40ft High Cube': '40ft',
-  '20ft Reefer': '20ft',
-  Pallet: 'pallet',
+/** How a cargo unit is drawn. */
+export type CargoLookKind = 'container' | 'reefer' | 'empty' | 'bonded' | 'pallet' | 'drums' | 'pharma' | 'cage' | 'bulk';
+
+export interface CargoTypeInfo {
+  size: ContainerSize;
+  departmentId: string;
+  zoneId: string;
+  handler: Handler;
+  truck: TruckType;
+  look: CargoLookKind;
+  /** singular noun for messages: "container", "pallet", "cage", "lot" */
+  unit: string;
+}
+
+/** Everything that depends on a cargo type, in one place. */
+export const CARGO_TYPES: Record<ContainerType, CargoTypeInfo> = {
+  '20ft Dry': { size: '20ft', departmentId: 'dry', zoneId: 'B', handler: 'HEAVY', truck: 'CONTAINER_CHASSIS', look: 'container', unit: 'container' },
+  '40ft Dry': { size: '40ft', departmentId: 'dry', zoneId: 'A', handler: 'HEAVY', truck: 'CONTAINER_CHASSIS', look: 'container', unit: 'container' },
+  '40ft High Cube': { size: '40ft', departmentId: 'dry', zoneId: 'A', handler: 'HEAVY', truck: 'CONTAINER_CHASSIS', look: 'container', unit: 'container' },
+  '20ft Reefer': { size: '20ft', departmentId: 'cold', zoneId: 'R', handler: 'HEAVY', truck: 'CONTAINER_CHASSIS', look: 'reefer', unit: 'container' },
+  Pallet: { size: 'pallet', departmentId: 'xdock', zoneId: 'X', handler: 'LIGHT', truck: 'BOX_TRUCK', look: 'pallet', unit: 'pallet' },
+  '20ft Bonded': { size: '20ft', departmentId: 'bonded', zoneId: 'K', handler: 'HEAVY', truck: 'CONTAINER_CHASSIS', look: 'bonded', unit: 'container' },
+  '20ft Empty': { size: '20ft', departmentId: 'empty', zoneId: 'E', handler: 'HEAVY', truck: 'CONTAINER_CHASSIS', look: 'empty', unit: 'container' },
+  'Hazmat Pallet': { size: 'pallet', departmentId: 'hazmat', zoneId: 'H', handler: 'LIGHT', truck: 'BOX_TRUCK', look: 'drums', unit: 'pallet' },
+  'Pharma Pallet': { size: 'pallet', departmentId: 'pharma', zoneId: 'M', handler: 'LIGHT', truck: 'BOX_TRUCK', look: 'pharma', unit: 'pallet' },
+  'Parcel Cage': { size: 'pallet', departmentId: 'parcels', zoneId: 'P', handler: 'LIGHT', truck: 'VAN', look: 'cage', unit: 'cage' },
+  'Bulk Lot': { size: 'bulk', departmentId: 'grain', zoneId: 'G', handler: 'CONVEYOR', truck: 'TIPPER', look: 'bulk', unit: 'lot' },
 };
+
+export const CONTAINER_TYPE_SIZE = Object.fromEntries(Object.entries(CARGO_TYPES).map(([k, v]) => [k, v.size])) as Record<ContainerType, ContainerSize>;
+
+/** "1 container" / "3 pallets" */
+export function countUnits(type: ContainerType | string, n: number) {
+  const unit = CARGO_TYPES[type as ContainerType]?.unit ?? 'unit';
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
 
 export interface Department {
   id: string;
@@ -92,6 +134,8 @@ export interface Container {
   /** the truck it is currently on, if any */
   truckId: string | null;
   departmentId: string;
+  /** bonded cargo only: where it stands with customs */
+  customs: CustomsStatus | null;
 }
 
 export interface Truck {
@@ -104,6 +148,8 @@ export interface Truck {
   dockId: string | null;
   stallId: string | null;
   driverId: string;
+  /** department this trip is for (set when the trip is booked) */
+  departmentId: string | null;
   origin: string;
   destination: string;
   /** 0..1 progress of the current job (unload or load) */

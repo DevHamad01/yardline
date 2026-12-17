@@ -7,6 +7,7 @@ export const FILTER_STATUS_LABEL: Record<CargoFilterStatus, string> = {
   STORED: 'Stored',
   LOADING: 'Being loaded',
   BOOKED_OUT: 'Booked for pickup',
+  HELD: 'Customs hold',
 };
 
 export const isBookedOut = (s: Shipment | undefined) => !!s?.outboundTruckId && !s.actualDeparture;
@@ -15,7 +16,9 @@ export function matchesFilter(c: Container, f: CargoFilter, shipment: Shipment |
   if (!c.slotId) return false;
   if (f.zones.length && !f.zones.includes(SLOT_BY_ID.get(c.slotId)?.zoneId ?? '')) return false;
   if (!f.statuses.length) return true;
-  return f.statuses.some((s) => (s === 'BOOKED_OUT' ? isBookedOut(shipment) : c.status === s));
+  return f.statuses.some((s) =>
+    s === 'BOOKED_OUT' ? isBookedOut(shipment) : s === 'HELD' ? c.customs === 'HELD' || c.customs === 'INSPECTION' : c.status === s,
+  );
 }
 
 export const filterActive = (f: CargoFilter) => f.statuses.length > 0 || f.zones.length > 0;

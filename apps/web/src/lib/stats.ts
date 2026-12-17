@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ALL_SLOTS, VISIBLE_TRUCK_STATUSES, ZONE_BY_ID } from '@yardline/shared';
+import { ALL_SLOTS, CONTAINER_TYPE_SIZE, VISIBLE_TRUCK_STATUSES, ZONE_BY_ID } from '@yardline/shared';
 import { useUi } from '../store/ui';
 import { useWorld } from '../store/world';
 import { truckDepartment } from './derive';
@@ -30,14 +30,14 @@ export function useStats(): YardStats {
     const inDept = (d: string | null | undefined) => department === 'all' || d === department;
     const stored = Object.values(containers).filter((c) => c.slotId && inDept(c.departmentId));
     const capacity = ALL_SLOTS.filter((s) => inDept(ZONE_BY_ID.get(s.zoneId)?.departmentId)).length;
-    const w = { containers, shipments };
+    const w = { containers, shipments, trucks };
     const deptTrucks = Object.values(trucks).filter((t) => department === 'all' || truckDepartment(w, t.id) === department);
     const dockList = Object.values(docks).filter((d) => inDept(d.departmentId));
     const arrived = Object.values(shipments).filter((s) => s.actualArrival && inDept(containers[s.containerId]?.departmentId));
     const onTime = arrived.filter((s) => new Date(s.actualArrival!).getTime() - new Date(s.plannedArrival).getTime() <= ON_TIME_MIN * 60_000);
     return {
       stored: stored.length,
-      pallets: stored.filter((c) => c.type === 'Pallet').length,
+      pallets: stored.filter((c) => CONTAINER_TYPE_SIZE[c.type] === 'pallet').length,
       capacity,
       onSite: deptTrucks.filter((t) => VISIBLE_TRUCK_STATUSES.has(t.status)).length,
       enRoute: deptTrucks.filter((t) => t.status === 'EN_ROUTE').length,

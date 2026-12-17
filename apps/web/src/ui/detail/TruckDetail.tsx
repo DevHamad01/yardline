@@ -1,3 +1,4 @@
+import { DEPARTMENT_BY_ID } from '@yardline/shared';
 import { api } from '../../lib/api';
 import { useWorld } from '../../store/world';
 import { fmtKg, fmtRelative, fmtTime, humanize } from '../format';
@@ -5,7 +6,7 @@ import { DetailHeader } from './DetailHeader';
 import { Empty, EntityLink, History, KV, Loading, Pill, Progress, Route, Section, Stat, containerTone, truckTone } from './parts';
 import { useRemote } from './useRemote';
 
-const TYPE_LABEL = { CONTAINER_CHASSIS: 'Container chassis', BOX_TRUCK: 'Box truck' } as const;
+const TYPE_LABEL = { CONTAINER_CHASSIS: 'Container chassis', BOX_TRUCK: 'Box truck', VAN: 'Delivery van', TIPPER: 'Grain tipper' } as const;
 
 export function TruckDetail({ id }: { id: string }) {
   const live = useWorld((s) => s.trucks[id]);
@@ -81,7 +82,7 @@ export function TruckDetail({ id }: { id: string }) {
         </Section>
       )}
       <Section title="Details">
-        <KV rows={[['Plate', t.plateNumber], ['Company', t.company], ['Type', TYPE_LABEL[t.type]], ['Assigned dock', t.dockId ?? '—']]} />
+        <KV rows={[['Plate', t.plateNumber], ['Company', t.company], ['Type', TYPE_LABEL[t.type]], ['Department', DEPARTMENT_BY_ID.get(t.departmentId ?? '')?.name ?? '—'], ['Assigned dock', t.dockId ?? '—']]} />
       </Section>
       <Section title="Activity">{data ? <History items={data.history} /> : <Loading />}</Section>
     </>

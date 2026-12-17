@@ -1,12 +1,14 @@
 # Yardline roadmap (ideas for later)
 
-Noted on 2026-12-17. Nothing here is built yet. We'll pick items from this list when we start the next round.
+Noted on 2026-12-17. Status is kept up to date below each heading: **Done** items say which phase built them.
 
 Items marked **(you)** came from you. The rest are my suggestions.
 
 ---
 
 ## 1. Departments facing each other across the road (you)
+
+**Done in Phase 7.**
 
 **Today:** all 3 departments sit in one row on the north side of the internal yard road, and their storage zones are on the south side.
 
@@ -35,6 +37,8 @@ Items marked **(you)** came from you. The rest are my suggestions.
 - **To decide first:** which department becomes the 4th (see section 2), and whether storage zones stay outside (open yard) or partly move inside the buildings.
 
 ## 2. More departments we could add (you asked)
+
+**Done in Phase 7:** all six were added (Bonded/Customs, Empty Depot, Hazmat, Pharma, Parcels, Bulk/Grain).
 
 The ones that fit a Pakistani logistics yard best, with what each brings to the scene:
 

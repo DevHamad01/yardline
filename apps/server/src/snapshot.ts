@@ -28,6 +28,7 @@ export const toContainer = (c: Row<Container> & Record<string, unknown>): Contai
   slotId: (c.slotId as string | null) ?? null,
   truckId: (c.truckId as string | null) ?? null,
   departmentId: c.departmentId as string,
+  customs: (c.customs as Container['customs']) ?? null,
 });
 
 export const toTruck = (t: Record<string, unknown>): Truck => ({
@@ -40,6 +41,7 @@ export const toTruck = (t: Record<string, unknown>): Truck => ({
   dockId: (t.dockId as string | null) ?? null,
   stallId: (t.stallId as string | null) ?? null,
   driverId: t.driverId as string,
+  departmentId: (t.departmentId as string | null) ?? null,
   origin: t.origin as string,
   destination: t.destination as string,
   progress: t.progress as number,

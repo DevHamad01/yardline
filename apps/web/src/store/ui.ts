@@ -1,4 +1,8 @@
 import { create } from 'zustand';
+import { DEPARTMENT_BY_ID, rowView } from '@yardline/shared';
+
+/** Which side the camera looks from: north-east (sees the south row's docks) or south-west (north row). */
+export type CameraView = 'ne' | 'sw';
 
 export interface FocusRequest {
   x: number;
@@ -14,7 +18,7 @@ export interface FocusRequest {
 }
 
 /** Cargo filters: statuses in the yard, plus "booked for pickup". */
-export type CargoFilterStatus = 'STORED' | 'LOADING' | 'BOOKED_OUT';
+export type CargoFilterStatus = 'STORED' | 'LOADING' | 'BOOKED_OUT' | 'HELD';
 
 export interface CargoFilter {
   statuses: CargoFilterStatus[];
@@ -25,6 +29,9 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 
 interface UiState {
   department: string; // 'all' or a department id
+  view: CameraView;
+  setView: (v: CameraView) => void;
+  toggleView: () => void;
   filter: CargoFilter;
   toggleStatus: (s: CargoFilterStatus) => void;
   toggleZone: (z: string) => void;
@@ -41,20 +48,27 @@ let nonce = 0;
 
 export const useUi = create<UiState>((set) => ({
   department: 'all',
+  view: 'ne',
+  setView: (view) => set({ view }),
+  toggleView: () => set((s) => ({ view: s.view === 'ne' ? 'sw' : 'ne' })),
   filter: { statuses: [], zones: [] },
   toggleStatus: (v) => set((s) => ({ filter: { ...s.filter, statuses: toggle(s.filter.statuses, v) } })),
   toggleZone: (v) => set((s) => ({ filter: { ...s.filter, zones: toggle(s.filter.zones, v) } })),
   clearFilter: () => set({ filter: { statuses: [], zones: [] } }),
   focus: null,
   zoomRequest: null,
-  setDepartment: (department) => set({ department }),
+  // flying to a department also turns the camera to face that department's docks
+  setDepartment: (department) => {
+    const dep = DEPARTMENT_BY_ID.get(department);
+    set(dep ? { department, view: rowView(dep.row) } : { department });
+  },
   focusOn: (p, opts = {}) => set({ focus: { x: p.x, y: p.y ?? 0, z: p.z, ...opts, nonce: ++nonce } }),
   zoomBy: (factor) => set({ zoomRequest: { factor, nonce: ++nonce } }),
-  resetView: () => set({ department: 'all', focus: { ...HOME, nonce: ++nonce } }),
+  resetView: () => set({ department: 'all', view: 'ne', focus: { ...HOME, nonce: ++nonce } }),
 }));
 
 /** Width the right-hand panel takes from the canvas, so focused objects sit in the visible area. */
 export const PANEL_OFFSET_PX = 200;
 
 /** Whole-campus view; offset right so the yard sits clear of the side panel. */
-export const HOME = { x: -4, y: 0, z: -18, zoom: 4.6, offsetPx: 170 };
+export const HOME = { x: 8, y: 0, z: -64, zoom: 3.1, offsetPx: 170 };

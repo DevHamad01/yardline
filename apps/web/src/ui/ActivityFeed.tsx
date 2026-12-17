@@ -27,8 +27,13 @@ const VERB: Record<string, string> = {
   FORKLIFT_ASSIGNED: 'Assigned',
   FORKLIFT_CHARGING: 'Charging',
   FORKLIFT_CHARGED: 'Charged',
+  CONTAINER_MOVING: 'Moving',
+  CONTAINER_MOVED: 'Moved',
+  CUSTOMS_CALLED: 'Customs',
+  CUSTOMS_INSPECTION: 'Inspection',
+  CUSTOMS_CLEARED: 'Cleared',
 };
-const STRONG = new Set(['TRUCK_ARRIVED', 'CONTAINER_STORED', 'TRUCK_DEPARTED', 'CONTAINER_LOADED']);
+const STRONG = new Set(['TRUCK_ARRIVED', 'CONTAINER_STORED', 'TRUCK_DEPARTED', 'CONTAINER_LOADED', 'CUSTOMS_CLEARED']);
 
 /** Where a feed row should take you when clicked. */
 function targetOf(m: Movement, w: ReturnType<typeof useWorld.getState>): EntityRef | null {
@@ -44,6 +49,7 @@ export function ActivityFeed() {
   const containers = useWorld((s) => s.containers);
   const shipments = useWorld((s) => s.shipments);
   const forklifts = useWorld((s) => s.forklifts);
+  const trucks = useWorld((s) => s.trucks);
   const connection = useWorld((s) => s.connection);
   const department = useUi((s) => s.department);
   const select = useSelection((s) => s.select);
@@ -57,11 +63,11 @@ export function ActivityFeed() {
     const deptOf = (m: Movement) => {
       if (m.containerId && containers[m.containerId]) return containers[m.containerId].departmentId;
       if (m.entityKind === 'forklift') return forklifts[m.entityId]?.departmentId ?? null;
-      if (m.truckId) return truckDepartment({ containers, shipments }, m.truckId);
+      if (m.truckId) return truckDepartment({ containers, shipments, trucks }, m.truckId);
       return null;
     };
     return movements.filter((m) => department === 'all' || deptOf(m) === department).slice(0, 60);
-  }, [movements, containers, shipments, forklifts, department]);
+  }, [movements, containers, shipments, forklifts, trucks, department]);
 
   return (
     <div className="flex h-full flex-col">
@@ -76,7 +82,7 @@ export function ActivityFeed() {
         </span>
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
-        {rows.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-neutral-500">No activity yet.</li>}
+        {rows.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-neutral-500">{department === 'all' ? 'No activity yet.' : 'Nothing has happened here in the last few minutes.'}</li>}
         {rows.map((m) => {
           const target = targetOf(m, useWorld.getState());
           return (

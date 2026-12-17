@@ -105,3 +105,77 @@ export function palletGeometry() {
   parts.push(box(l - 0.02, 0.03, w - 0.02, 0, y0 + 0.15 + 2 * ch + 0.015, 0, 0.97));
   return merge(parts);
 }
+
+/** Pallet base shared by the pallet-sized looks. */
+function palletBase(parts: THREE.BufferGeometry[], l: number, w: number, y0: number, wood = 0.22) {
+  parts.push(box(l, 0.04, w, 0, y0 + 0.13, 0, wood));
+  for (const sx of [-1, 0, 1])
+    for (const sz of [-1, 0, 1]) parts.push(box(0.14, 0.1, 0.14, (sx * (l - 0.14)) / 2, y0 + 0.06, (sz * (w - 0.14)) / 2, wood * 0.8));
+  parts.push(box(l, 0.02, w, 0, y0 + 0.01, 0, wood));
+}
+
+/** Hazmat: four steel drums on a pallet, with orange hazard diamonds. */
+export function drumPalletGeometry() {
+  const { l, h, w } = CARGO_DIMS.pallet;
+  const y0 = -h / 2;
+  const parts: THREE.BufferGeometry[] = [];
+  palletBase(parts, l, w, y0, 0.2);
+  const r = 0.27;
+  const dh = 0.92;
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const x = (sx * l) / 4;
+      const z = (sz * w) / 4;
+      parts.push(cylinder(r, dh, x, y0 + 0.15 + dh / 2, z, 0.3, 'y', 12));
+      // rolling hoops + lid rim
+      for (const k of [0.3, 0.62]) parts.push(cylinder(r + 0.015, 0.04, x, y0 + 0.15 + dh * k, z, 0.18, 'y', 12));
+      parts.push(cylinder(r - 0.02, 0.03, x, y0 + 0.15 + dh + 0.015, z, 0.55, 'y', 12));
+      // hazard diamond on the outward face
+      parts.push(box(0.2, 0.2, 0.01, x, y0 + 0.15 + dh * 0.48, z + sz * (r + 0.004), ACCENT));
+    }
+  return merge(parts);
+}
+
+/** Pharma: one tall shipper under a white insulated cover, with a temperature tag. */
+export function pharmaPalletGeometry() {
+  const { l, h, w } = CARGO_DIMS.pallet;
+  const y0 = -h / 2;
+  const parts: THREE.BufferGeometry[] = [];
+  palletBase(parts, l, w, y0, 0.85);
+  const ch = h - 0.2;
+  parts.push(box(l - 0.04, ch, w - 0.04, 0, y0 + 0.15 + ch / 2, 0, 0.97));
+  // quilted cover seams
+  for (const k of [0.25, 0.5, 0.75]) parts.push(box(l - 0.02, 0.02, w - 0.02, 0, y0 + 0.15 + ch * k, 0, 0.88));
+  // temperature logger tag
+  for (const sz of [-1, 1]) parts.push(box(0.22, 0.14, 0.01, 0.25, y0 + 0.15 + ch * 0.62, sz * (w / 2 - 0.01), ACCENT));
+  return merge(parts);
+}
+
+/** Parcels: a wire roll cage packed with boxes of mixed sizes. */
+export function cageGeometry() {
+  const { l, h, w } = CARGO_DIMS.pallet;
+  const y0 = -h / 2;
+  const parts: THREE.BufferGeometry[] = [];
+  // base with castors
+  parts.push(box(l, 0.08, w, 0, y0 + 0.18, 0, 0.3));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cylinder(0.07, 0.08, (sx * (l - 0.2)) / 2, y0 + 0.07, (sz * (w - 0.2)) / 2, 0.15, 'x', 8));
+  // mesh sides: posts and rails
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.04, h - 0.22, 0.04, (sx * (l - 0.04)) / 2, y0 + 0.22 + (h - 0.22) / 2, (sz * (w - 0.04)) / 2, 0.45));
+  for (const k of [0.33, 0.66, 1]) {
+    const y = y0 + 0.22 + (h - 0.22) * k - 0.02;
+    for (const sz of [-1, 1]) parts.push(box(l, 0.03, 0.03, 0, y, (sz * (w - 0.04)) / 2, 0.45));
+    parts.push(box(0.03, 0.03, w, -(l - 0.04) / 2, y, 0, 0.45));
+  }
+  // parcels inside (a few sizes, light shades)
+  const boxes: [number, number, number, number, number, number][] = [
+    [0.5, 0.35, 0.42, -0.3, 0, -0.2],
+    [0.45, 0.3, 0.4, 0.28, 0, -0.22],
+    [0.55, 0.28, 0.38, -0.25, 0, 0.24],
+    [0.4, 0.38, 0.36, 0.3, 0, 0.22],
+    [0.6, 0.3, 0.42, -0.2, 0.36, -0.15],
+    [0.42, 0.26, 0.4, 0.3, 0.33, 0.1],
+    [0.5, 0.22, 0.5, 0, 0.64, 0],
+  ];
+  boxes.forEach(([bw, bh, bd, x, y, z], i) => parts.push(box(bw, bh, bd, x, y0 + 0.22 + bh / 2 + y, z, [0.9, 0.84, 0.93, 0.8][i % 4])));
+  return merge(parts);
+}

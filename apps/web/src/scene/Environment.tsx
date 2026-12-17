@@ -3,19 +3,22 @@ import * as THREE from 'three';
 import { Text } from '@react-three/drei';
 import {
   ACCESS_X,
+  DEPARTMENT_BY_ID,
   FENCE,
-  FORKLIFT_BAY,
   GATE_WIDTH,
   LANE_WIDTH,
-  LANE_Z,
+  LOOP_X,
+  MEDIAN_Z,
   PARKING_AREA,
-  PARKING_EXIT,
   PARKING_STALLS,
   ROAD_WIDTH,
   ROAD_Z,
+  ROWS,
+  STALL_EXIT_Z,
   ZONES,
   palette,
   zoneExtent,
+  type ZoneDef,
 } from '@yardline/shared';
 import { mats } from './models/materials';
 import { FONT_BOLD } from './fonts';
@@ -30,10 +33,17 @@ function Decal({ x, z, w, d, y = 0.01, color }: { x: number; z: number; w: numbe
   );
 }
 
+/** Decal given by its edges. */
+const Rect = ({ minX, maxX, minZ, maxZ, y, color }: { minX: number; maxX: number; minZ: number; maxZ: number; y: number; color: string }) => (
+  <Decal x={(minX + maxX) / 2} z={(minZ + maxZ) / 2} w={maxX - minX} d={maxZ - minZ} y={y} color={color} />
+);
+
 const tmp = new THREE.Object3D();
 
+type Transform = { p: [number, number, number]; r?: number; s?: [number, number, number] };
+
 /** Generic instanced helper for many identical static boxes/planes. */
-function Instances({
+export function Instances({
   geometry,
   material,
   transforms,
@@ -42,7 +52,7 @@ function Instances({
 }: {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
-  transforms: { p: [number, number, number]; r?: number; s?: [number, number, number] }[];
+  transforms: Transform[];
   castShadow?: boolean;
   receiveShadow?: boolean;
 }) {
@@ -65,117 +75,156 @@ function Instances({
 const dashGeo = new THREE.PlaneGeometry(3, 0.22).rotateX(-Math.PI / 2);
 const dashMat = new THREE.MeshStandardMaterial({ color: palette.line, roughness: 0.9 });
 const orangeLineMat = new THREE.MeshStandardMaterial({ color: palette.orange, roughness: 0.9 });
+const stripeGeo = new THREE.PlaneGeometry(0.9, 3.2).rotateX(-Math.PI / 2);
+
+const LANE_MIN_X = ACCESS_X - LANE_WIDTH / 2;
+const LANE_MAX_X = LOOP_X + LANE_WIDTH / 2;
 
 function Roads() {
+  const south = ROWS.south.laneZ;
+  const north = ROWS.north.laneZ;
   const roadDashes = useMemo(() => {
-    const t: { p: [number, number, number] }[] = [];
-    for (let x = -260; x <= 260; x += 7) t.push({ p: [x, 0.03, ROAD_Z] });
+    const t: Transform[] = [];
+    for (let x = -300; x <= 300; x += 7) t.push({ p: [x, 0.03, ROAD_Z] });
     return t;
   }, []);
   const laneDashes = useMemo(() => {
-    const t: { p: [number, number, number]; r?: number }[] = [];
-    for (let x = ACCESS_X + 8; x <= FENCE.maxX - 6; x += 7) t.push({ p: [x, 0.04, LANE_Z] });
-    for (let z = FENCE.minZ + 4; z <= LANE_Z - 6; z += 7) t.push({ p: [ACCESS_X, 0.04, z], r: Math.PI / 2 });
+    const t: Transform[] = [];
+    for (const z of [south, north]) for (let x = ACCESS_X + 8; x <= LOOP_X - 6; x += 7) t.push({ p: [x, 0.04, z] });
+    for (let z = FENCE.minZ + 4; z <= south - 6; z += 7) if (Math.abs(z - north) > 6) t.push({ p: [ACCESS_X, 0.04, z], r: Math.PI / 2 });
+    for (let z = north + 6; z <= south - 6; z += 7) t.push({ p: [LOOP_X, 0.04, z], r: Math.PI / 2 });
     return t;
-  }, []);
-
-  const laneLen = FENCE.maxX - 4 - (ACCESS_X - LANE_WIDTH / 2);
-  const accessLen = LANE_Z + LANE_WIDTH / 2 - (ROAD_Z + ROAD_WIDTH / 2);
+  }, [south, north]);
 
   return (
     <group>
       {/* public road with kerbs */}
-      <Decal x={0} z={ROAD_Z} w={600} d={ROAD_WIDTH} y={0.02} color={palette.charcoal} />
+      <Decal x={0} z={ROAD_Z} w={700} d={ROAD_WIDTH} y={0.02} color={palette.charcoal} />
       {[-1, 1].map((s) => (
         <mesh key={s} material={mats.mist} position={[0, 0.08, ROAD_Z + s * (ROAD_WIDTH / 2 + 0.25)]} receiveShadow>
-          <boxGeometry args={[600, 0.16, 0.5]} />
+          <boxGeometry args={[700, 0.16, 0.5]} />
         </mesh>
       ))}
       <Instances geometry={dashGeo} material={dashMat} transforms={roadDashes} />
-      {/* access road from the gate + internal truck lane */}
-      <Decal x={ACCESS_X} z={ROAD_Z + ROAD_WIDTH / 2 + accessLen / 2} w={LANE_WIDTH} d={accessLen} y={0.025} color={palette.graphite} />
-      <Decal x={ACCESS_X - LANE_WIDTH / 2 + laneLen / 2} z={LANE_Z} w={laneLen} d={LANE_WIDTH} y={0.026} color={palette.graphite} />
+      {/* access road from the gate down to the south lane */}
+      <Rect minX={ACCESS_X - LANE_WIDTH / 2} maxX={ACCESS_X + LANE_WIDTH / 2} minZ={ROAD_Z + ROAD_WIDTH / 2} maxZ={south + LANE_WIDTH / 2} y={0.025} color={palette.graphite} />
+      {/* the two lanes and the loop road joining them */}
+      {[south, north].map((z) => (
+        <Rect key={z} minX={LANE_MIN_X} maxX={LANE_MAX_X} minZ={z - LANE_WIDTH / 2} maxZ={z + LANE_WIDTH / 2} y={0.026} color={palette.graphite} />
+      ))}
+      <Rect minX={LOOP_X - LANE_WIDTH / 2} maxX={LOOP_X + LANE_WIDTH / 2} minZ={north} maxZ={south} y={0.025} color={palette.graphite} />
       <Instances geometry={dashGeo} material={dashMat} transforms={laneDashes} />
-      {/* drive-through exit from the truck waiting area: north of the stalls, then down beside zone X */}
-      <Decal
-        x={(PARKING_EXIT.x - EXIT_W / 2 + PARKING_AREA.maxX) / 2}
-        z={PARKING_EXIT.z}
-        w={PARKING_AREA.maxX - PARKING_EXIT.x + EXIT_W / 2}
-        d={EXIT_W}
-        y={0.027}
-        color={palette.graphite}
-      />
-      <Decal
-        x={PARKING_EXIT.x}
-        z={(PARKING_EXIT.z - EXIT_W / 2 + LANE_Z) / 2}
-        w={EXIT_W}
-        d={LANE_Z - PARKING_EXIT.z + EXIT_W / 2}
-        y={0.027}
-        color={palette.graphite}
-      />
+      {/* waiting-area exit: north of the stalls, east to the loop road */}
+      <Rect minX={PARKING_AREA.minX} maxX={LOOP_X} minZ={STALL_EXIT_Z - 2.6} maxZ={PARKING_AREA.minZ} y={0.027} color={palette.graphite} />
     </group>
   );
 }
 
-const EXIT_W = 4.6;
+const lampPole = new THREE.CylinderGeometry(0.08, 0.1, 6, 6).translate(0, 3, 0);
+const lampHead = new THREE.BoxGeometry(0.9, 0.18, 0.35).translate(0.35, 6, 0);
+const shrubGeo = new THREE.IcosahedronGeometry(0.9, 0).translate(0, 0.6, 0);
+const shrubMat = new THREE.MeshStandardMaterial({ color: '#E9E9E5', roughness: 0.9, flatShading: true });
+
+/** Kerbed strip between the two rows of storage zones, with lamp posts and low planting. */
+function Median() {
+  const { lamps, shrubs } = useMemo(() => {
+    const lamps: Transform[] = [];
+    const shrubs: Transform[] = [];
+    for (let x = -94; x <= 76; x += 22) lamps.push({ p: [x, 0, MEDIAN_Z], r: (x / 22) % 2 ? 0 : Math.PI });
+    for (let x = -96; x <= 76; x += 5.5) shrubs.push({ p: [x + 2.7, 0, MEDIAN_Z + ((x / 5.5) % 2 ? 0.4 : -0.4)], r: x, s: [1, 0.8, 1] });
+    return { lamps, shrubs };
+  }, []);
+  return (
+    <group>
+      <mesh material={mats.mist} position={[(-100 + 78) / 2, 0.1, MEDIAN_Z]} receiveShadow>
+        <boxGeometry args={[178, 0.2, 2.4]} />
+      </mesh>
+      <Instances geometry={shrubGeo} material={shrubMat} transforms={shrubs} castShadow />
+      <Instances geometry={lampPole} material={mats.ink} transforms={lamps} castShadow />
+      <Instances geometry={lampHead} material={mats.white} transforms={lamps} />
+    </group>
+  );
+}
+
+const bollardGeo = new THREE.CylinderGeometry(0.14, 0.14, 1.0, 8).translate(0, 0.5, 0);
+
+/** Zone pad with corner brackets and a painted name; special zones get their own markings. */
+function ZonePad({ zone }: { zone: ZoneDef }) {
+  const e = zoneExtent(zone);
+  const m = 1.6;
+  const north = DEPARTMENT_BY_ID.get(zone.departmentId)?.row === 'north';
+  const stripes = useMemo(() => {
+    if (!zone.inspection && zone.departmentId !== 'hazmat') return [];
+    // hatched border: orange stripes along both long edges
+    const t: Transform[] = [];
+    for (let x = e.minX - m + 1; x < e.maxX + m - 0.5; x += 2) for (const z of [e.minZ - m + 0.4, e.maxZ + m - 0.4]) t.push({ p: [x, 0.03, z], r: Math.PI / 4, s: [0.5, 1, 0.25] });
+    return t;
+  }, [zone, e.minX, e.maxX, e.minZ, e.maxZ]);
+  const bollards = useMemo(() => {
+    if (zone.departmentId !== 'hazmat') return [];
+    const t: Transform[] = [];
+    for (let x = e.minX - m; x <= e.maxX + m; x += 2.4) for (const z of [e.minZ - m - 0.5, e.maxZ + m + 0.5]) t.push({ p: [x, 0, z] });
+    return t;
+  }, [zone, e.minX, e.maxX, e.minZ, e.maxZ]);
+  const label = zone.inspection ? 'CUSTOMS INSPECTION' : `ZONE ${zone.id}`;
+  return (
+    <group>
+      <Rect minX={e.minX - m} maxX={e.maxX + m} minZ={e.minZ - m} maxZ={e.maxZ + m} y={0.015} color={zone.inspection ? '#E7E2DA' : palette.zoneFloor} />
+      {[
+        [e.minX - m, e.minZ - m, 1, 1],
+        [e.maxX + m, e.minZ - m, -1, 1],
+        [e.minX - m, e.maxZ + m, 1, -1],
+        [e.maxX + m, e.maxZ + m, -1, -1],
+      ].map(([x, z, sx, sz], i) => (
+        <group key={i}>
+          <mesh material={orangeLineMat} position={[x + sx * 1.5, 0.03, z + sz * 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[3, 0.3]} />
+          </mesh>
+          <mesh material={orangeLineMat} position={[x + sx * 0.15, 0.03, z + sz * 1.5]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.3, 3]} />
+          </mesh>
+        </group>
+      ))}
+      {stripes.length > 0 && <Instances geometry={stripeGeo} material={orangeLineMat} transforms={stripes} />}
+      {bollards.length > 0 && <Instances geometry={bollardGeo} material={mats.orange} transforms={bollards} castShadow />}
+      {/* painted on the lane side, readable from the camera that looks at this row */}
+      <Text
+        font={FONT_BOLD}
+        position={north ? [e.minX + 0.2, 0.04, e.minZ - m - 2.2] : [e.maxX - 0.2, 0.04, e.maxZ + m + 2.2]}
+        rotation={[-Math.PI / 2, 0, north ? 0 : Math.PI]}
+        fontSize={zone.inspection ? 1.4 : 2.4}
+        color={zone.inspection ? palette.orangeDeep : palette.charcoal}
+        anchorX="left"
+        anchorY="middle"
+        letterSpacing={0.06}
+      >
+        {label}
+      </Text>
+    </group>
+  );
+}
 
 function ZonePads() {
   return (
     <group>
-      {ZONES.map((zone) => {
-        const e = zoneExtent(zone);
-        const m = 1.6;
-        return (
-          <group key={zone.id}>
-            <Decal x={(e.minX + e.maxX) / 2} z={(e.minZ + e.maxZ) / 2} w={e.width + m * 2} d={e.depth + m * 2} y={0.015} color={palette.zoneFloor} />
-            {/* orange corner brackets */}
-            {[
-              [e.minX - m, e.minZ - m, 1, 1],
-              [e.maxX + m, e.minZ - m, -1, 1],
-              [e.minX - m, e.maxZ + m, 1, -1],
-              [e.maxX + m, e.maxZ + m, -1, -1],
-            ].map(([x, z, sx, sz], i) => (
-              <group key={i}>
-                <mesh material={orangeLineMat} position={[x + sx * 1.5, 0.03, z + sz * 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <planeGeometry args={[3, 0.3]} />
-                </mesh>
-                <mesh material={orangeLineMat} position={[x + sx * 0.15, 0.03, z + sz * 1.5]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <planeGeometry args={[0.3, 3]} />
-                </mesh>
-              </group>
-            ))}
-            <Text
-              font={FONT_BOLD}
-              position={[e.maxX - 0.2, 0.04, e.maxZ + m + 2.2]}
-              rotation={[-Math.PI / 2, 0, Math.PI]}
-              fontSize={2.4}
-              color={palette.charcoal}
-              anchorX="left"
-              anchorY="middle"
-              letterSpacing={0.06}
-            >
-              {`ZONE ${zone.id}`}
-            </Text>
-          </group>
-        );
-      })}
+      {ZONES.filter((z) => !z.silos).map((zone) => (
+        <ZonePad key={zone.id} zone={zone} />
+      ))}
       {/* truck waiting area */}
-      <Decal
-        x={(PARKING_AREA.minX + PARKING_AREA.maxX) / 2}
-        z={(PARKING_AREA.minZ + PARKING_AREA.maxZ) / 2}
-        w={PARKING_AREA.maxX - PARKING_AREA.minX}
-        d={PARKING_AREA.maxZ - PARKING_AREA.minZ}
-        y={0.015}
-        color={palette.zoneFloor}
-      />
+      <Rect {...PARKING_AREA} y={0.015} color={palette.zoneFloor} />
       {[...PARKING_STALLS.map((p) => p.x - 2.6), PARKING_STALLS[PARKING_STALLS.length - 1].x + 2.6].map((x, i) => (
         <mesh key={i} material={dashMat} position={[x, 0.03, -41]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.2, 15]} />
         </mesh>
       ))}
+      {PARKING_STALLS.map((p) => (
+        <Text key={p.id} font={FONT_BOLD} position={[p.x, 0.04, -33]} rotation={[-Math.PI / 2, 0, Math.PI]} fontSize={1.1} color={palette.grey} anchorX="center" anchorY="middle">
+          {p.id}
+        </Text>
+      ))}
       <Text
         font={FONT_BOLD}
-        position={[PARKING_AREA.maxX - 1, 0.04, PARKING_AREA.minZ + 2]}
+        position={[PARKING_AREA.maxX - 1, 0.04, PARKING_AREA.maxZ + 2]}
         rotation={[-Math.PI / 2, 0, Math.PI]}
         fontSize={1.6}
         color={palette.charcoal}
@@ -185,20 +234,6 @@ function ZonePads() {
       >
         TRUCK WAITING
       </Text>
-      {/* forklift parking bay */}
-      <Decal
-        x={(FORKLIFT_BAY.minX + FORKLIFT_BAY.maxX) / 2}
-        z={(FORKLIFT_BAY.minZ + FORKLIFT_BAY.maxZ) / 2}
-        w={FORKLIFT_BAY.maxX - FORKLIFT_BAY.minX}
-        d={FORKLIFT_BAY.maxZ - FORKLIFT_BAY.minZ}
-        y={0.015}
-        color={palette.zoneFloor}
-      />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <mesh key={i} material={orangeLineMat} position={[FORKLIFT_BAY.minX + 0.5 + i * 3.25, 0.03, (FORKLIFT_BAY.minZ + FORKLIFT_BAY.maxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.2, FORKLIFT_BAY.maxZ - FORKLIFT_BAY.minZ - 1]} />
-        </mesh>
-      ))}
     </group>
   );
 }
@@ -208,8 +243,8 @@ const panelGeo = new THREE.BoxGeometry(3, 1.8, 0.04).translate(0, 1.05, 0);
 
 function Fence() {
   const { posts, panels } = useMemo(() => {
-    const posts: { p: [number, number, number]; r?: number }[] = [];
-    const panels: { p: [number, number, number]; r?: number }[] = [];
+    const posts: Transform[] = [];
+    const panels: Transform[] = [];
     const gateMin = ACCESS_X - GATE_WIDTH / 2;
     const gateMax = ACCESS_X + GATE_WIDTH / 2;
     const run = (ax: number, az: number, bx: number, bz: number) => {
@@ -252,6 +287,18 @@ function Gate() {
           <boxGeometry args={[0.5, 3.2, 0.5]} />
         </mesh>
       ))}
+      {/* overhead sign */}
+      <mesh material={mats.ink} position={[0, 5.4, 0]} castShadow>
+        <boxGeometry args={[GATE_WIDTH + 0.5, 1.2, 0.4]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={mats.ink} position={[s * (GATE_WIDTH / 2), 3.9, 0]}>
+          <boxGeometry args={[0.3, 2.2, 0.3]} />
+        </mesh>
+      ))}
+      <Text font={FONT_BOLD} position={[0, 5.4, -0.22]} rotation={[0, Math.PI, 0]} fontSize={0.62} letterSpacing={0.14} color={palette.white} anchorX="center" anchorY="middle">
+        YARDLINE
+      </Text>
       {/* raised boom barrier */}
       <group position={[-GATE_WIDTH / 2 + 0.4, 1.2, -0.6]} rotation={[0, 0, 1.25]}>
         <mesh material={mats.orange} position={[GATE_WIDTH / 2 - 0.6, 0, 0]} castShadow>
@@ -278,21 +325,21 @@ function Gate() {
 }
 
 /** Small deterministic RNG so the decor is identical on every load. */
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
 }
 
-const canopyGeo = new THREE.IcosahedronGeometry(1.6, 0).translate(0, 3.6, 0);
-const trunkGeo = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6).translate(0, 1.2, 0);
-const canopyMat = new THREE.MeshStandardMaterial({ color: '#F1F1EE', roughness: 0.9, flatShading: true });
+export const canopyGeo = new THREE.IcosahedronGeometry(1.6, 0).translate(0, 3.6, 0);
+export const trunkGeo = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6).translate(0, 1.2, 0);
+export const canopyMat = new THREE.MeshStandardMaterial({ color: '#F1F1EE', roughness: 0.9, flatShading: true });
 
 function Trees() {
   const transforms = useMemo(() => {
     const r = rng(7);
-    const t: { p: [number, number, number]; r: number; s: [number, number, number] }[] = [];
+    const t: Transform[] = [];
     const add = (x: number, z: number) => {
       const k = 0.8 + r() * 0.5;
       t.push({ p: [x + (r() - 0.5) * 1.5, 0, z + (r() - 0.5) * 1.5], r: r() * 6, s: [k, k, k] });
@@ -302,7 +349,8 @@ function Trees() {
       add(FENCE.minX - 4, z);
       add(FENCE.maxX + 4, z);
     }
-    for (let x = -200; x < 200; x += 11) if (Math.abs(x - ACCESS_X) > 12) add(x, ROAD_Z - ROAD_WIDTH / 2 - 4);
+    for (let x = -220; x < 240; x += 11) if (Math.abs(x - ACCESS_X) > 12) add(x, ROAD_Z - ROAD_WIDTH / 2 - 4);
+    for (let x = FENCE.minX + 4; x < FENCE.maxX; x += 11) if (Math.abs(x - ACCESS_X) > 10) add(x, FENCE.minZ - 3);
     return t;
   }, []);
   return (
@@ -313,54 +361,18 @@ function Trees() {
   );
 }
 
-const windowBandMat = new THREE.MeshStandardMaterial({ color: '#E4E4E0', roughness: 0.6 });
-
-/** Neighbouring blocks outside the fence, kept plain so the yard stays the focus. */
-function Neighbourhood() {
-  const blocks = useMemo(() => {
-    const r = rng(42);
-    const out: { x: number; z: number; w: number; d: number; h: number }[] = [];
-    for (let x = -200; x < 200; x += 46) out.push({ x: x + r() * 8, z: ROAD_Z - 34 - r() * 10, w: 22 + r() * 10, d: 18 + r() * 6, h: 4 + r() * 6 });
-    for (let x = -160; x < 160; x += 52) out.push({ x: x + r() * 8, z: FENCE.maxZ + 30 + r() * 8, w: 26 + r() * 8, d: 16, h: 4 + r() * 5 });
-    return out;
-  }, []);
-  return (
-    <group>
-      {blocks.map((b, i) => (
-        <group key={i} position={[b.x, 0, b.z]}>
-          <mesh material={mats.white} position={[0, b.h / 2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[b.w, b.h, b.d]} />
-          </mesh>
-          {Array.from({ length: Math.floor(b.h / 3.2) }, (_, k) => (
-            <mesh key={k} material={windowBandMat} position={[0, 2 + k * 3.2, 0]}>
-              <boxGeometry args={[b.w + 0.04, 0.9, b.d + 0.04]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-    </group>
-  );
-}
-
 export function Environment() {
   return (
     <group>
       {/* outside ground */}
-      <Decal x={0} z={0} w={1400} d={1400} y={0} color={palette.paper} />
+      <Decal x={0} z={-60} w={1600} d={1600} y={0} color={palette.paper} />
       {/* paved campus */}
-      <Decal
-        x={(FENCE.minX + FENCE.maxX) / 2}
-        z={(FENCE.minZ + FENCE.maxZ) / 2}
-        w={FENCE.maxX - FENCE.minX}
-        d={FENCE.maxZ - FENCE.minZ}
-        y={0.008}
-        color={palette.apron}
-      />
+      <Rect minX={FENCE.minX} maxX={FENCE.maxX} minZ={FENCE.minZ} maxZ={FENCE.maxZ} y={0.008} color={palette.apron} />
       <Roads />
+      <Median />
       <ZonePads />
       <Fence />
       <Trees />
-      <Neighbourhood />
     </group>
   );
 }

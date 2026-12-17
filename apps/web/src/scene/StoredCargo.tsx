@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CARGO_DIMS, SLOT_BY_ID } from '@yardline/shared';
 import { useWorld } from '../store/world';
 import { useSelection } from '../store/selection';
-import { colorOf, isReefer, sizeOf } from '../lib/poses';
+import { colorOf, lookOf, sizeOf } from '../lib/poses';
 import { CargoInstances, type CargoItem } from './CargoInstances';
 import { CLICK_TOLERANCE_PX } from './useEntityEvents';
 import { useFilterMatches } from '../lib/filter';
@@ -25,7 +25,7 @@ export function StoredCargo() {
       if (!c.slotId) continue;
       const slot = SLOT_BY_ID.get(c.slotId);
       if (!slot) continue;
-      out.push({ id: c.id, size: sizeOf(c), reefer: isReefer(c), x: slot.position.x, y: slot.position.y, z: slot.position.z, color: matches && !matches.has(c.id) ? FADED : colorOf(c) });
+      out.push({ id: c.id, size: sizeOf(c), look: lookOf(c), x: slot.position.x, y: slot.position.y, z: slot.position.z, color: matches && !matches.has(c.id) ? FADED : colorOf(c) });
     }
     return out;
   }, [containers, matches]);
@@ -57,7 +57,7 @@ function CargoHighlight() {
   const hull = (id: string | undefined, dark: number, orange: number) => {
     const c = id ? containers[id] : undefined;
     const slot = c?.slotId ? SLOT_BY_ID.get(c.slotId) : undefined;
-    if (!c || !slot) return null;
+    if (!c || !slot || sizeOf(c) === 'bulk') return null;
     const d = CARGO_DIMS[sizeOf(c)];
     return (
       <group position={[slot.position.x, slot.position.y, slot.position.z]}>

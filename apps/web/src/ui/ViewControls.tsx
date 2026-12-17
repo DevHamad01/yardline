@@ -14,6 +14,8 @@ const Btn = ({ label, onClick, children }: { label: string; onClick: () => void;
 export function ViewControls() {
   const zoomBy = useUi((s) => s.zoomBy);
   const resetView = useUi((s) => s.resetView);
+  const view = useUi((s) => s.view);
+  const toggleView = useUi((s) => s.toggleView);
   return (
     <div className="card absolute bottom-6 left-5 z-10 flex flex-col p-1">
       <Btn label="Zoom in" onClick={() => zoomBy(1.4)}>
@@ -23,6 +25,12 @@ export function ViewControls() {
         <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 10h12" /></svg>
       </Btn>
       <div className="mx-2 my-1 h-px bg-neutral-200" />
+      <Btn label={view === 'ne' ? 'Turn to see the north row' : 'Turn to see the south row'} onClick={toggleView}>
+        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M4 8.5a6.5 6.5 0 0 1 11.6-2.4M16 11.5a6.5 6.5 0 0 1-11.6 2.4" />
+          <path d="M15.8 2.8v3.5h-3.5M4.2 17.2v-3.5h3.5" />
+        </svg>
+      </Btn>
       <Btn label="Reset view" onClick={resetView}>
         <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3.5 3.5v3.5H7" /></svg>
       </Btn>

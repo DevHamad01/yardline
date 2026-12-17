@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { CARGO_DIMS, LIGHT_REACH } from '@yardline/shared';
 import type { CargoLook } from '../../lib/poses';
-import { containerGeometry, palletGeometry } from './geometry';
+import { geometryFor, shapeOf } from '../CargoInstances';
 import { mats } from './materials';
 
 /** Live lift/boom state, written by the vehicle's motion player every frame. */
@@ -15,10 +15,8 @@ export interface RigState {
 }
 
 export function useCargoMesh(load: CargoLook | null) {
-  const geo = useMemo(
-    () => (load ? (load.size === 'pallet' ? palletGeometry() : containerGeometry(load.size, load.reefer)) : null),
-    [load?.size, load?.reefer],
-  );
+  const shape = load ? shapeOf(load.look, load.size) : null;
+  const geo = useMemo(() => (shape ? geometryFor(shape) : null), [shape]);
   const mat = useMemo(() => (load ? new THREE.MeshStandardMaterial({ vertexColors: true, color: load.color, roughness: 0.78 }) : null), [load?.color]);
   return geo && mat ? { geo, mat } : null;
 }

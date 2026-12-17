@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { DEPARTMENT_BY_ID, SLOT_BY_ID, ZONE_BY_ID, slotId } from '@yardline/shared';
+import { CARGO_TYPES, DEPARTMENT_BY_ID, SLOT_BY_ID, ZONE_BY_ID, slotId } from '@yardline/shared';
 import { useWorld } from '../../store/world';
 import { fmtKg, humanize } from '../format';
 import { DetailHeader } from './DetailHeader';
@@ -21,7 +21,7 @@ export function SlotDetail({ id }: { id: string }) {
   const used = tiers.filter((t) => bySlot.has(slotId(zone.id, slot.bay, t))).length;
   const bay = String(slot.bay).padStart(2, '0');
   const incoming = Object.values(containers).filter(
-    (c) => c.departmentId === zone.departmentId && !c.slotId && ['EXPECTED', 'ARRIVED', 'UNLOADING'].includes(c.status) && (zone.size === 'pallet') === (c.type === 'Pallet'),
+    (c) => c.departmentId === zone.departmentId && !c.slotId && ['EXPECTED', 'ARRIVED', 'UNLOADING'].includes(c.status) && CARGO_TYPES[c.type]?.zoneId === zone.id,
   );
   const nextTier = used < zone.tiers ? slotId(zone.id, slot.bay, used + 1) : null;
 
@@ -30,7 +30,7 @@ export function SlotDetail({ id }: { id: string }) {
       <DetailHeader
         kind="slot"
         id={id}
-        title={`${zone.id}-${bay}`}
+        title={zone.size === 'bulk' ? `Silo ${slot.bay}` : `${zone.id}-${bay}`}
         subtitle={`${zone.name} · ${DEPARTMENT_BY_ID.get(zone.departmentId)?.name}`}
         pill={used === 0 ? <Pill tone="pending">Free</Pill> : used === zone.tiers ? <Pill tone="ok">Full</Pill> : <Pill tone="attention">{`${used}/${zone.tiers} occupied`}</Pill>}
       />
@@ -54,8 +54,8 @@ export function SlotDetail({ id }: { id: string }) {
       </Section>
       <Section title="Capacity">
         <div className="grid grid-cols-2 gap-2">
-          <Stat label="Tiers used" value={`${used} / ${zone.tiers}`} />
-          <Stat label="Slot size" value={zone.size === 'pallet' ? 'Pallet' : `${zone.size}${zone.reefer ? ' reefer' : ''}`} />
+          <Stat label={zone.size === 'bulk' ? 'Levels filled' : 'Tiers used'} value={`${used} / ${zone.tiers}`} />
+          <Stat label="Slot size" value={zone.size === 'pallet' ? 'Pallet' : zone.size === 'bulk' ? 'Bulk lot (~25 t)' : `${zone.size}${zone.reefer ? ' reefer' : ''}`} />
         </div>
       </Section>
       <Section title="Incoming for this department">

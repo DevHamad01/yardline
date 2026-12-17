@@ -1,13 +1,15 @@
 import { useMemo } from 'react';
 import { Select } from '@react-three/postprocessing';
-import { VISIBLE_TRUCK_STATUSES, toMotionPose, truckRestPose, type Container, type Truck } from '@yardline/shared';
+import { CONTAINER_TYPE_SIZE, VISIBLE_TRUCK_STATUSES, toMotionPose, truckRestPose, type Container, type Truck } from '@yardline/shared';
 import { motionKey, useWorld } from '../store/world';
 import { sameRef, useSelection } from '../store/selection';
 import { cargoLook } from '../lib/poses';
 import { registry } from '../lib/sceneRegistry';
-import { TruckModel } from './models/TruckModel';
+import { TruckModel, type TruckVariant } from './models/TruckModel';
 import { useEntityEvents } from './useEntityEvents';
 import { useMotionPlayer } from './useMotionPlayer';
+
+const variantOf = (t: Truck): TruckVariant => (t.departmentId === 'pharma' ? 'reefer' : t.departmentId === 'hazmat' ? 'hazmat' : 'standard');
 
 function TruckEntity({ truck, cargo }: { truck: Truck; cargo: Container | undefined }) {
   const ref = { kind: 'truck' as const, id: truck.id };
@@ -15,7 +17,7 @@ function TruckEntity({ truck, cargo }: { truck: Truck; cargo: Container | undefi
   const events = useEntityEvents('truck', truck.id);
   const motion = useWorld((s) => s.motions[motionKey('truck', truck.id)]);
   const rest = truckRestPose(truck);
-  const { group } = useMotionPlayer(motion, rest ? toMotionPose(rest) : null);
+  const { group, rig } = useMotionPlayer(motion, rest ? toMotionPose(rest) : null);
   const look = useMemo(() => cargoLook(cargo), [cargo]);
   return (
     <group
@@ -26,7 +28,7 @@ function TruckEntity({ truck, cargo }: { truck: Truck; cargo: Container | undefi
       {...events}
     >
       <Select enabled={highlighted}>
-        <TruckModel type={truck.type} cargo={look} />
+        <TruckModel type={truck.type} variant={variantOf(truck)} cargo={look} rig={rig} />
       </Select>
     </group>
   );
@@ -38,7 +40,8 @@ export function Trucks() {
   const motions = useWorld((s) => s.motions);
   const cargoByTruck = useMemo(() => {
     const m = new Map<string, Container>();
-    for (const c of Object.values(containers)) if (c.truckId && c.type !== 'Pallet') m.set(c.truckId, c);
+    // pallets and cages ride inside box bodies; only containers and grain lots show on the vehicle
+    for (const c of Object.values(containers)) if (c.truckId && CONTAINER_TYPE_SIZE[c.type] !== 'pallet' && c.status !== 'DELIVERED') m.set(c.truckId, c);
     return m;
   }, [containers]);
 

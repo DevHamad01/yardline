@@ -1,4 +1,4 @@
-import { CONTAINER_STATUSES, SLOT_BY_ID, ZONE_BY_ID, DEPARTMENT_BY_ID, type ContainerStatus, type Movement } from '@yardline/shared';
+import { CONTAINER_STATUSES, SLOT_BY_ID, ZONE_BY_ID, DEPARTMENT_BY_ID, type ContainerStatus, type CustomsStatus, type Movement } from '@yardline/shared';
 import { api } from '../../lib/api';
 import { useWorld } from '../../store/world';
 import { fmtDateTime, fmtKg, fmtRelative, humanize } from '../format';
@@ -53,6 +53,28 @@ function StatusTimeline({ status, history }: { status: ContainerStatus; history:
   );
 }
 
+const CUSTOMS_TEXT: Record<CustomsStatus, { title: string; body: string }> = {
+  HELD: { title: 'Held by customs', body: 'Import duty and papers are being checked. It cannot be booked for pickup until it is cleared.' },
+  INSPECTION: { title: 'In the inspection bay', body: 'Customs officers are examining the cargo. It goes back to storage once they clear it.' },
+  CLEARED: { title: 'Cleared by customs', body: 'Released for pickup: it can be loaded on the next truck for its consignee.' },
+};
+
+function CustomsCard({ status }: { status: CustomsStatus }) {
+  const t = CUSTOMS_TEXT[status];
+  const tone = status === 'CLEARED' ? 'border-black/10 bg-neutral-50' : 'border-brand/40 bg-brand-pale';
+  return (
+    <Section title="Customs">
+      <div className={`rounded-xl border px-4 py-3 ${tone}`}>
+        <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+          <span className={`h-2 w-2 rounded-full ${status === 'CLEARED' ? 'bg-ink' : 'bg-brand'}`} />
+          {t.title}
+        </div>
+        <p className="mt-1 text-[12px] leading-snug text-neutral-600">{t.body}</p>
+      </div>
+    </Section>
+  );
+}
+
 export function ContainerDetail({ id }: { id: string }) {
   const live = useWorld((s) => s.containers[id]);
   const trucks = useWorld((s) => s.trucks);
@@ -91,6 +113,7 @@ export function ContainerDetail({ id }: { id: string }) {
           <Empty>{status === 'DELIVERED' ? 'Delivered to its destination.' : status === 'DISPATCHED' ? 'Left the yard.' : 'Not in the yard yet.'}</Empty>
         )}
       </Section>
+      {(live?.customs ?? c.customs) && <CustomsCard status={(live?.customs ?? c.customs)!} />}
       <Section title="Route">
         <Route from={c.origin} to={c.destination} note="via hub" />
       </Section>
@@ -101,6 +124,7 @@ export function ContainerDetail({ id }: { id: string }) {
             ['Weight', fmtKg(c.weightKg)],
             ['Customer', c.customer],
             ['Type', c.type],
+            ...(c.customs ? ([['Customs', humanize(live?.customs ?? c.customs)]] as [string, string][]) : []),
           ]}
         />
       </Section>

@@ -1,13 +1,13 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
-import type { ContainerSize } from '@yardline/shared';
-import { containerGeometry, palletGeometry } from './models/geometry';
+import type { CargoLookKind, ContainerSize } from '@yardline/shared';
+import { cageGeometry, containerGeometry, drumPalletGeometry, palletGeometry, pharmaPalletGeometry } from './models/geometry';
 
 export interface CargoItem {
   id: string;
   size: ContainerSize;
-  reefer?: boolean;
+  look: CargoLookKind;
   x: number;
   y: number;
   z: number;
@@ -15,16 +15,42 @@ export interface CargoItem {
   color: string;
 }
 
-type Kind = '20ft' | '40ft' | '20ft-reefer' | 'pallet';
-const KINDS: Kind[] = ['20ft', '40ft', '20ft-reefer', 'pallet'];
+/** One instanced mesh per shape. Empty and bonded containers share the plain container shapes. */
+type Kind = '20ft' | '40ft' | '20ft-reefer' | 'pallet' | 'drums' | 'pharma' | 'cage';
+const KINDS: Kind[] = ['20ft', '40ft', '20ft-reefer', 'pallet', 'drums', 'pharma', 'cage'];
 
-const kindOf = (c: CargoItem): Kind => (c.size === 'pallet' ? 'pallet' : c.size === '20ft' && c.reefer ? '20ft-reefer' : c.size);
+export function shapeOf(look: CargoLookKind, size: ContainerSize): Kind | null {
+  switch (look) {
+    case 'bulk':
+      return null; // grain is shown as silo fill, not boxes
+    case 'pallet':
+    case 'drums':
+    case 'pharma':
+    case 'cage':
+      return look;
+    case 'reefer':
+      return '20ft-reefer';
+    default:
+      return size === '40ft' ? '40ft' : '20ft';
+  }
+}
 
 const geometryCache = new Map<Kind, THREE.BufferGeometry>();
-function geometryFor(kind: Kind) {
+export function geometryFor(kind: Kind) {
   let g = geometryCache.get(kind);
   if (!g) {
-    g = kind === 'pallet' ? palletGeometry() : kind === '20ft-reefer' ? containerGeometry('20ft', true) : containerGeometry(kind);
+    g =
+      kind === 'pallet'
+        ? palletGeometry()
+        : kind === 'drums'
+          ? drumPalletGeometry()
+          : kind === 'pharma'
+            ? pharmaPalletGeometry()
+            : kind === 'cage'
+              ? cageGeometry()
+              : kind === '20ft-reefer'
+                ? containerGeometry('20ft', true)
+                : containerGeometry(kind);
     geometryCache.set(kind, g);
   }
   return g;
@@ -39,11 +65,14 @@ interface Props {
   onClick?: (id: string, e: ThreeEvent<MouseEvent>) => void;
 }
 
-/** All stored cargo in four draw calls. Capacity grows in steps so meshes are rarely recreated. */
+/** All stored cargo in one draw call per shape. Capacity grows in steps so meshes are rarely recreated. */
 export function CargoInstances({ items, onPointerOver, onPointerOut, onClick }: Props) {
   const groups = useMemo(() => {
     const m = new Map<Kind, CargoItem[]>(KINDS.map((k) => [k, []]));
-    for (const it of items) m.get(kindOf(it))!.push(it);
+    for (const it of items) {
+      const k = shapeOf(it.look, it.size);
+      if (k) m.get(k)!.push(it);
+    }
     return m;
   }, [items]);
 

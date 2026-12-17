@@ -23,6 +23,9 @@ export function FilterBar() {
   const toggleZone = useUi((s) => s.toggleZone);
   const clear = useUi((s) => s.clearFilter);
   const matches = useFilterMatches();
+  const department = useUi((s) => s.department);
+  // the zones of the department in view (all of them on the campus view, as short letters)
+  const zones = ZONES.filter((z) => department === 'all' || z.departmentId === department);
   if (!ready) return null;
   return (
     <div className="card pointer-events-auto absolute top-[212px] left-5 z-10 flex items-center gap-1.5 px-2 py-2">
@@ -33,9 +36,9 @@ export function FilterBar() {
         </Chip>
       ))}
       <span className="mx-1 h-4 w-px bg-black/10" />
-      {ZONES.map((z) => (
-        <Chip key={z.id} on={filter.zones.includes(z.id)} onClick={() => toggleZone(z.id)} title={z.name}>
-          Zone {z.id}
+      {zones.map((z) => (
+        <Chip key={z.id} on={filter.zones.includes(z.id)} onClick={() => toggleZone(z.id)} title={`Zone ${z.id} · ${z.name}`}>
+          {department === 'all' ? z.id : `Zone ${z.id}`}
         </Chip>
       ))}
       {filterActive(filter) && (

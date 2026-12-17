@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILDING_FRONT_Z, CARGO_DIMS, DOCK_BY_ID, SLOT_BY_ID, dockedTruckPose } from '@yardline/shared';
+import { CARGO_DIMS, DOCK_BY_ID, SLOT_BY_ID, dockRow, dockedTruckPose } from '@yardline/shared';
 import type { EntityRef } from '../store/selection';
 import { useWorld } from '../store/world';
 import { registry } from './sceneRegistry';
@@ -33,6 +33,8 @@ export function locate(ref: EntityRef): Located | null {
     const d = CARGO_DIMS[sizeOf(c)];
     if (c.slotId) {
       const s = SLOT_BY_ID.get(c.slotId);
+      // grain lots point at their silo
+      if (s && sizeOf(c) === 'bulk') return { x: s.position.x, y: 0, z: s.position.z, top: 19, radius: 6 };
       if (s) return { ...s.position, top: s.position.y + d.h / 2 + 0.4, radius: d.l / 2 + 0.8 };
     }
     if (c.truckId) {
@@ -50,7 +52,7 @@ export function locate(ref: EntityRef): Located | null {
     const d = DOCK_BY_ID.get(ref.id);
     if (!d) return null;
     const p = dockedTruckPose(d.id);
-    return { x: d.x, y: 0, z: (p.z + BUILDING_FRONT_Z) / 2, top: 6.2, radius: 7.5 };
+    return { x: d.x, y: 0, z: (p.z + dockRow(d.id).frontZ) / 2, top: 6.2, radius: 7.5 };
   }
   if (ref.kind === 'slot') {
     const s = SLOT_BY_ID.get(ref.id);

@@ -17,6 +17,7 @@ export const mats = {
   glassDark: std('#2F3335', 0.2, { metalness: 0.2 }),
   orange: std(palette.orange, 0.55),
   orangeLight: std(palette.orangeLight, 0.6),
+  orangeDeep: std(palette.orangeDeep, 0.6),
   tyre: std('#1A1A1A', 0.95),
   rim: std('#8E8E8A', 0.5, { metalness: 0.3 }),
   vertex: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 }),

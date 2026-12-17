@@ -117,7 +117,7 @@ function DockStrip() {
           {list.filter((d) => docks[d.id]?.truckId).length}/{list.length} busy
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 gap-1.5">
+      <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
         {list.map((d) => {
           const t = docks[d.id]?.truckId ? trucks[docks[d.id]!.truckId!] : undefined;
           const busy = !!t;
@@ -125,7 +125,7 @@ function DockStrip() {
             <button
               key={d.id}
               onClick={() => select({ kind: 'dock', id: d.id })}
-              className={`flex min-w-[78px] flex-1 flex-col rounded-xl border px-3 py-2 text-left transition-colors ${busy ? 'border-brand/30 bg-brand-pale hover:border-brand' : 'border-black/5 bg-neutral-50 hover:border-black/15'}`}
+              className={`flex ${list.length > 8 ? 'min-w-[92px] shrink-0' : 'min-w-[78px] flex-1'} flex-col rounded-xl border px-3 py-2 text-left transition-colors ${busy ? 'border-brand/30 bg-brand-pale hover:border-brand' : 'border-black/5 bg-neutral-50 hover:border-black/15'}`}
             >
               <span className="flex items-center justify-between text-[12px] font-semibold text-ink">
                 {d.label}

@@ -9,6 +9,7 @@ import { Environment } from './Environment';
 import { Buildings } from './Buildings';
 import { StaticMerge } from './StaticMerge';
 import { StoredCargo } from './StoredCargo';
+import { SiloFill } from './SiloFill';
 import { Trucks } from './Trucks';
 import { Forklifts } from './Forklifts';
 import { HitAreas } from './HitAreas';
@@ -54,6 +55,7 @@ function Yard() {
       </StaticMerge>
       <HitAreas />
       <StoredCargo />
+      <SiloFill />
       <Trucks />
       <Forklifts />
       <SelectionMarker />

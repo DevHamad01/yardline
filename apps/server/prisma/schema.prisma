@@ -63,13 +63,14 @@ model Truck {
   id          String      @id
   plateNumber String      @unique
   company     String
-  type        String // CONTAINER_CHASSIS | BOX_TRUCK
+  type        String // CONTAINER_CHASSIS | BOX_TRUCK | VAN | TIPPER
   status      String // EN_ROUTE | AT_GATE | WAITING | DOCKING | UNLOADING | LOADING | DEPARTING | GONE
   origin      String
   destination String
   eta         DateTime?
   progress    Float       @default(0)
-  stallId     String? // waiting-area stall (P1..P6) while WAITING
+  stallId     String? // waiting-area stall (W1..W6) while WAITING
+  departmentId String? // department of the current trip
   dockId      String?     @unique
   dock        Dock?       @relation(fields: [dockId], references: [id])
   driverId    String      @unique
@@ -102,6 +103,7 @@ model Container {
   origin       String
   destination  String
   status       String // EXPECTED | ARRIVED | UNLOADING | STORED | LOADING | DISPATCHED | DELIVERED
+  customs      String? // bonded cargo: HELD | INSPECTION | CLEARED
   departmentId String
   department   Department @relation(fields: [departmentId], references: [id])
   slotId       String?    @unique
