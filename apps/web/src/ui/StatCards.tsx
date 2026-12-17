@@ -1,21 +1,22 @@
 import type { ReactNode } from 'react';
 import { useStats } from '../lib/stats';
 import { useWorld } from '../store/world';
+import { t } from '../lib/i18n';
 
 function Card({ label, value, unit, sub, meter }: { label: string; value: ReactNode; unit?: string; sub: ReactNode; meter?: number }) {
   return (
-    <div className="card w-[188px] px-4 pt-3 pb-3.5">
-      <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">{label}</div>
+    <div className="card w-[124px] px-3 pt-2.5 pb-3 lg:w-[188px] lg:px-4 lg:pt-3 lg:pb-3.5">
+      <div className="truncate text-[11px] font-medium tracking-wide text-neutral-500 uppercase" title={t(label)}>{t(label)}</div>
       <div className="mt-1 flex items-baseline gap-1">
-        <span className="text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{value}</span>
-        {unit && <span className="text-[13px] font-medium text-neutral-500">{unit}</span>}
+        <span className="text-[20px] leading-none font-semibold tracking-tight text-ink tabular-nums lg:text-[26px]">{value}</span>
+        {unit && <span className="truncate text-[11px] font-medium text-neutral-500 lg:text-[13px]">{unit}</span>}
       </div>
       {meter !== undefined && (
         <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-neutral-100">
           <div className="h-full rounded-full bg-brand transition-[width] duration-700" style={{ width: `${Math.max(2, Math.min(100, meter * 100))}%` }} />
         </div>
       )}
-      <div className="mt-2 truncate text-[12px] text-neutral-500">{sub}</div>
+      <div className="mt-2 hidden truncate text-[12px] text-neutral-500 lg:block">{sub}</div>
     </div>
   );
 }
@@ -26,27 +27,27 @@ export function StatCards() {
   const s = useStats();
   if (!ready) return null;
   return (
-    <div className="pointer-events-auto absolute top-[72px] left-5 z-10 flex gap-3">
+    <div className="pointer-events-auto absolute top-[68px] left-3 z-10 flex gap-2 md:top-[72px] md:left-5 lg:gap-3">
       <Card
         label="In storage"
         value={s.stored}
-        unit="items"
+        unit={t('items')}
         meter={s.stored / Math.max(1, s.capacity)}
-        sub={`${Math.round((s.stored / Math.max(1, s.capacity)) * 100)}% of ${s.capacity} slots full`}
+        sub={t('{pct}% of {n} slots full', { pct: Math.round((s.stored / Math.max(1, s.capacity)) * 100), n: s.capacity })}
       />
       <Card
         label="Trucks on site"
         value={s.onSite}
-        unit={`/ ${s.docksTotal} docks`}
+        unit={t('/ {n} docks', { n: s.docksTotal })}
         meter={s.docksBusy / Math.max(1, s.docksTotal)}
-        sub={`${s.docksBusy} docks busy · ${s.enRoute} en route`}
+        sub={t('{busy} docks busy · {road} en route', { busy: s.docksBusy, road: s.enRoute })}
       />
       <Card
         label="On-time arrivals"
         value={s.onTimePct ?? '—'}
         unit={s.onTimePct !== null ? '%' : undefined}
         meter={s.onTimePct !== null ? s.onTimePct / 100 : 0}
-        sub={`of ${s.arrivals} arrivals, ±30 min`}
+        sub={t('of {n} arrivals, ±30 min', { n: s.arrivals })}
       />
     </div>
   );

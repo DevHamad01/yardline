@@ -45,8 +45,8 @@ export function EntityIcon({ kind, className = 'h-5 w-5' }: { kind: EntityKind; 
   }
 }
 
-export const CloseIcon = () => (
-  <svg viewBox="0 0 20 20" className="h-4 w-4" {...P}>
+export const CloseIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} {...P}>
     <path d="M5 5l10 10M15 5L5 15" />
   </svg>
 );
@@ -96,5 +96,36 @@ export const PauseIcon = ({ className = 'h-4 w-4' }: { className?: string }) => 
   <svg viewBox="0 0 24 24" className={className} fill="currentColor">
     <rect x="6" y="4.5" width="4" height="15" rx="1" />
     <rect x="14" y="4.5" width="4" height="15" rx="1" />
+  </svg>
+);
+
+export const PlusIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} {...P}>
+    <path d="M10 4.5v11M4.5 10h11" />
+  </svg>
+);
+
+export const DownloadIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} {...P}>
+    <path d="M10 3.5v9M6.2 9l3.8 3.8L13.8 9M4 15.5h12" />
+  </svg>
+);
+
+export const GlobeIcon = ({ className = 'h-[18px] w-[18px]' }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} {...P}>
+    <circle cx="10" cy="10" r="7" />
+    <path d="M3 10h14M10 3c2 2.2 3 4.5 3 7s-1 4.8-3 7c-2-2.2-3-4.5-3-7s1-4.8 3-7z" />
+  </svg>
+);
+
+export const MenuIcon = ({ className = 'h-[18px] w-[18px]' }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} {...P}>
+    <path d="M4 6h12M4 10h12M4 14h12" />
+  </svg>
+);
+
+export const MinusIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" className={className} {...P}>
+    <path d="M4.5 10h11" />
   </svg>
 );

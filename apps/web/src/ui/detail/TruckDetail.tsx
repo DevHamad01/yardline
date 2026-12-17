@@ -5,21 +5,32 @@ import { fmtKg, fmtRelative, fmtTime, humanize } from '../format';
 import { DetailHeader } from './DetailHeader';
 import { Empty, EntityLink, History, KV, Loading, Pill, Progress, Route, Section, Stat, containerTone, truckTone } from './parts';
 import { useRemote } from './useRemote';
+import { useUi } from '../../store/ui';
+import { t as tr } from '../../lib/i18n';
 
 const TYPE_LABEL = { CONTAINER_CHASSIS: 'Container chassis', BOX_TRUCK: 'Box truck', VAN: 'Delivery van', TIPPER: 'Grain tipper' } as const;
 
 export function TruckDetail({ id }: { id: string }) {
   const live = useWorld((s) => s.trucks[id]);
+  const replay = useWorld((s) => s.mode === 'replay');
+  const openBooking = useUi((s) => s.openBooking);
   const { data, error } = useRemote(`truck:${id}`, () => api.truck(id), live);
   const t = live ?? data?.truck;
   if (!t) return error ? <Empty>{error}</Empty> : <Loading />;
   const driver = data?.driver;
-  const where = t.dockId ? `Dock ${t.dockId}` : t.stallId ? `Waiting stall ${t.stallId}` : t.status === 'EN_ROUTE' ? 'On the road' : t.status === 'GONE' ? 'Left the yard' : 'Yard';
+  const where = t.dockId ? `${tr('Dock')} ${t.dockId}` : t.stallId ? `${tr('Waiting stall')} ${t.stallId}` : tr(t.status === 'EN_ROUTE' ? 'On the road' : t.status === 'GONE' ? 'Left the yard' : 'Yard');
   const job = t.status === 'LOADING' ? 'Loading' : t.status === 'UNLOADING' ? 'Unloading' : null;
 
   return (
     <>
-      <DetailHeader kind="truck" id={id} title={t.plateNumber} subtitle={`${t.company} · ${TYPE_LABEL[t.type]}`} pill={<Pill tone={truckTone[t.status]}>{humanize(t.status)}</Pill>} />
+      <DetailHeader kind="truck" id={id} title={t.plateNumber} subtitle={`${t.company} · ${tr(TYPE_LABEL[t.type])}`} pill={<Pill tone={truckTone[t.status]}>{humanize(t.status)}</Pill>} />
+      {t.status === 'GONE' && !replay && (
+        <Section title={tr('Actions')}>
+          <button className="btn btn-primary" onClick={() => openBooking({ truckId: t.id, departmentId: t.departmentId ?? undefined })}>
+            {tr('Book a trip')}
+          </button>
+        </Section>
+      )}
       <Section title="Now">
         <div className="grid grid-cols-2 gap-2">
           <Stat label="Location" value={where} />
@@ -27,7 +38,7 @@ export function TruckDetail({ id }: { id: string }) {
         </div>
         {job && (
           <div className="mt-3">
-            <Progress value={t.progress} label={`${job} progress`} />
+            <Progress value={t.progress} label={tr(`${job} progress`)} />
           </div>
         )}
       </Section>
@@ -48,7 +59,7 @@ export function TruckDetail({ id }: { id: string }) {
               </a>
             </div>
             <div className="text-right">
-              <div className="text-[11px] text-neutral-400">License</div>
+              <div className="text-[11px] text-neutral-400">{tr('License')}</div>
               <div className="font-mono text-[12px] font-medium">{driver.licenseId}</div>
             </div>
           </div>
@@ -57,9 +68,9 @@ export function TruckDetail({ id }: { id: string }) {
         )}
       </Section>
       <Section title="Route">
-        <Route from={t.origin} to={t.destination} note={t.eta && t.status === 'EN_ROUTE' ? `ETA ${fmtTime(t.eta)}` : undefined} />
+        <Route from={t.origin} to={t.destination} note={t.eta && t.status === 'EN_ROUTE' ? `${tr('ETA')} ${fmtTime(t.eta)}` : undefined} />
       </Section>
-      <Section title="Cargo on board" aside={data && <span className="text-[11px] text-neutral-400">{data.cargo.length} item(s)</span>}>
+      <Section title="Cargo on board" aside={data && <span className="text-[11px] text-neutral-400">{tr('{n} item(s)', { n: data.cargo.length })}</span>}>
         {!data ? (
           <Loading />
         ) : data.cargo.length ? (
@@ -82,7 +93,7 @@ export function TruckDetail({ id }: { id: string }) {
         </Section>
       )}
       <Section title="Details">
-        <KV rows={[['Plate', t.plateNumber], ['Company', t.company], ['Type', TYPE_LABEL[t.type]], ['Department', DEPARTMENT_BY_ID.get(t.departmentId ?? '')?.name ?? '—'], ['Assigned dock', t.dockId ?? '—']]} />
+        <KV rows={[['Plate', t.plateNumber], ['Company', t.company], ['Type', tr(TYPE_LABEL[t.type])], ['Department', tr(DEPARTMENT_BY_ID.get(t.departmentId ?? '')?.name ?? '—')], ['Assigned dock', t.dockId ?? '—']]} />
       </Section>
       <Section title="Activity">{data ? <History items={data.history} /> : <Loading />}</Section>
     </>

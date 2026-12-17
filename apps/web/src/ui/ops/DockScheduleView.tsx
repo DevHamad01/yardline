@@ -7,6 +7,7 @@ import { useUi } from '../../store/ui';
 import { useWorld } from '../../store/world';
 import { fmtTime } from '../format';
 import { CHART, Tooltip, useWidth } from './chartParts';
+import { t as tr } from '../../lib/i18n';
 
 const BEFORE = 3 * 3_600_000;
 const AFTER = 45 * 60_000;
@@ -49,19 +50,19 @@ export function DockScheduleView() {
     <div className="px-5 pt-4 pb-5">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <div className="text-[13px] font-semibold text-ink">Last 3 hours and next 45 minutes</div>
+          <div className="text-[13px] font-semibold text-ink">{tr('Last 3 hours and next 45 minutes')}</div>
           <div className="mt-1 flex items-center gap-4 text-[12px] text-neutral-500">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded-[3px]" style={{ background: CHART.done }} /> Finished
+              <span className="h-2.5 w-4 rounded-[3px]" style={{ background: CHART.done }} /> {tr('Finished')}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-4 rounded-[3px]" style={{ background: CHART.now }} /> At the dock now
+              <span className="h-2.5 w-4 rounded-[3px]" style={{ background: CHART.now }} /> {tr('At the dock now')}
             </span>
-            {department !== 'all' && <span>Showing {depts[0]?.name} only</span>}
+            {department !== 'all' && <span>{tr('Showing {dept} only', { dept: tr(depts[0]?.name ?? '') })}</span>}
           </div>
         </div>
         <button onClick={() => setTable((v) => !v)} className="h-8 rounded-lg border border-black/10 px-3 text-[12px] font-medium text-neutral-600 hover:border-black/25 hover:text-ink">
-          {table ? 'Show chart' : 'Show table'}
+          {tr(table ? 'Show chart' : 'Show table')}
         </button>
       </div>
       {table ? <VisitTable data={data} depts={depts.map((d) => d.id)} /> : <Timeline data={data} depts={depts} />}
@@ -97,7 +98,7 @@ function Timeline({ data, depts }: { data: DockSchedule; depts: typeof DEPARTMEN
   return (
     <div ref={ref} className="relative mt-3 select-none" onMouseLeave={() => setHover(null)}>
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label="Dock schedule">
+        <svg width={width} height={height} role="img" aria-label={tr('Dock schedule')}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={0} y2={height - 20} stroke={CHART.grid} strokeWidth={1} />
@@ -163,12 +164,12 @@ function Timeline({ data, depts }: { data: DockSchedule; depts: typeof DEPARTMEN
       {hover && (
         <Tooltip x={hover.x} y={hover.y}>
           <div className="font-semibold">
-            {hover.v.plateNumber} · Dock {hover.v.dockId}
+            {hover.v.plateNumber} · {tr('Dock')} {hover.v.dockId}
           </div>
           <div>
             {fmtTime(hover.v.from)}–{hover.v.to ? fmtTime(hover.v.to) : 'now'} · {Math.round(((hover.v.to ? new Date(hover.v.to).getTime() : now) - new Date(hover.v.from).getTime()) / 60_000)} min
           </div>
-          <div className="text-white/70">{WORK[hover.v.work]}</div>
+          <div className="text-white/70">{tr(WORK[hover.v.work])}</div>
         </Tooltip>
       )}
     </div>
@@ -185,7 +186,7 @@ function VisitTable({ data, depts }: { data: DockSchedule; depts: string[] }) {
           <tr>
             {['Dock', 'Truck', 'Arrived at dock', 'Left', 'Minutes', 'Work'].map((h) => (
               <th key={h} className="px-3 py-2 font-medium">
-                {h}
+                {tr(h)}
               </th>
             ))}
           </tr>
@@ -198,7 +199,7 @@ function VisitTable({ data, depts }: { data: DockSchedule; depts: string[] }) {
               <td className="px-3 py-1.5">{fmtTime(v.from)}</td>
               <td className="px-3 py-1.5">{v.to ? fmtTime(v.to) : 'still there'}</td>
               <td className="px-3 py-1.5">{Math.round(((v.to ? new Date(v.to).getTime() : Date.now()) - new Date(v.from).getTime()) / 60_000)}</td>
-              <td className="px-3 py-1.5">{WORK[v.work]}</td>
+              <td className="px-3 py-1.5">{tr(WORK[v.work])}</td>
             </tr>
           ))}
         </tbody>
@@ -214,7 +215,7 @@ function Expected({ data }: { data: DockSchedule }) {
   const list = data.expected.filter((e) => department === 'all' || e.departmentId === department);
   return (
     <div className="mt-4">
-      <div className="text-[13px] font-semibold text-ink">On the way</div>
+      <div className="text-[13px] font-semibold text-ink">{tr('On the way')}</div>
       <div className="text-[12px] text-neutral-500">Docks are given out at the gate, so these trucks don't have one yet.</div>
       {list.length ? (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -229,14 +230,14 @@ function Expected({ data }: { data: DockSchedule }) {
             >
               <div className="text-[12px] font-semibold text-ink">{e.plateNumber}</div>
               <div className="text-[11px] text-neutral-500 tabular-nums">
-                ETA {fmtTime(e.eta)}
-                {e.late && <span className="ml-1.5 font-semibold text-brand-deep">· Late</span>}
+                {tr('ETA')} {fmtTime(e.eta)}
+                {e.late && <span className="ml-1.5 font-semibold text-brand-deep">· {tr('Late')}</span>}
               </div>
             </button>
           ))}
         </div>
       ) : (
-        <div className="mt-2 text-[12px] text-neutral-500">No trucks on the way right now.</div>
+        <div className="mt-2 text-[12px] text-neutral-500">{tr('No trucks on the way right now.')}</div>
       )}
     </div>
   );

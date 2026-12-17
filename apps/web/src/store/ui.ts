@@ -29,13 +29,26 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 
 /** Storage heatmap: off, or bays coloured by how full they are / how long cargo has sat there. */
 export type HeatmapMode = 'off' | 'fill' | 'dwell';
-export type OpsTab = 'schedule' | 'kpis';
+export type OpsTab = 'schedule' | 'kpis' | 'book' | 'fleet' | 'reports';
+
+/** Prefill for the booking form, set by "Book a trip" / "Book pickup" in the detail panels. */
+export interface BookingDraft {
+  departmentId?: string;
+  truckId?: string;
+  pickups?: string[];
+  nonce: number;
+}
 
 interface UiState {
   heatmap: HeatmapMode;
   setHeatmap: (m: HeatmapMode) => void;
   ops: OpsTab | null;
   setOps: (tab: OpsTab | null) => void;
+  bookingDraft: BookingDraft | null;
+  openBooking: (draft: Omit<BookingDraft, 'nonce'>) => void;
+  /** the live activity feed in the right panel; starts folded away on tablet-sized screens */
+  feedOpen: boolean;
+  setFeedOpen: (open: boolean) => void;
   department: string; // 'all' or a department id
   view: CameraView;
   setView: (v: CameraView) => void;
@@ -59,6 +72,10 @@ export const useUi = create<UiState>((set) => ({
   setHeatmap: (heatmap) => set({ heatmap }),
   ops: null,
   setOps: (ops) => set({ ops }),
+  bookingDraft: null,
+  feedOpen: typeof window === 'undefined' || window.matchMedia('(min-width: 1100px)').matches,
+  setFeedOpen: (feedOpen) => set({ feedOpen }),
+  openBooking: (draft) => set({ ops: 'book', bookingDraft: { ...draft, nonce: ++nonce } }),
   department: 'all',
   view: 'ne',
   setView: (view) => set({ view }),

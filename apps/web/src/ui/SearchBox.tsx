@@ -3,6 +3,8 @@ import { ALL_SLOTS, DOCKS, type EntityKind } from '@yardline/shared';
 import { useWorld } from '../store/world';
 import { useSelection, type EntityRef } from '../store/selection';
 import { EntityIcon } from './Icons';
+import { humanize } from './format';
+import { t as tr } from '../lib/i18n';
 
 interface Hit {
   ref: EntityRef;
@@ -52,18 +54,18 @@ export function SearchBox() {
     };
     for (const c of Object.values(containers)) {
       if (c.status === 'DELIVERED') continue;
-      const where = c.slotId ? c.slotId : c.truckId ? `on ${trucks[c.truckId]?.plateNumber ?? c.truckId}` : c.status.toLowerCase();
+      const where = c.slotId ? c.slotId : c.truckId ? `${tr('on')} ${trucks[c.truckId]?.plateNumber ?? c.truckId}` : tr(humanize(c.status));
       test({ kind: 'container', id: c.id }, c.id, `${c.type} · ${c.contents} · ${where}`, [c.id, c.contents, c.customer]);
     }
     for (const t of Object.values(trucks)) {
       const d = drivers[t.driverId];
-      test({ kind: 'truck', id: t.id }, t.plateNumber, `${t.company} · ${d?.name ?? ''} · ${t.status.replace('_', ' ').toLowerCase()}`, [t.plateNumber, t.id, t.company, d?.name ?? '']);
+      test({ kind: 'truck', id: t.id }, t.plateNumber, `${t.company} · ${d?.name ?? ''} · ${tr(humanize(t.status))}`, [t.plateNumber, t.id, t.company, d?.name ?? '']);
     }
-    for (const f of Object.values(forklifts)) test({ kind: 'forklift', id: f.id }, f.code, `${f.kind === 'HEAVY' ? 'Side loader' : 'Forklift'} · ${f.operator}`, [f.code, f.operator]);
-    for (const d of DOCKS) test({ kind: 'dock', id: d.id }, `Dock ${d.label}`, 'Loading dock', [d.id, `dock${d.id}`]);
+    for (const f of Object.values(forklifts)) test({ kind: 'forklift', id: f.id }, f.code, `${tr(f.kind === 'HEAVY' ? 'Side loader' : 'Forklift')} · ${f.operator}`, [f.code, f.operator]);
+    for (const d of DOCKS) test({ kind: 'dock', id: d.id }, `${tr('Dock')} ${d.label}`, tr('Loading dock'), [d.id, `dock${d.id}`]);
     if (/^[a-z]-?\d/i.test(q.trim()))
       for (const s of ALL_SLOTS)
-        if (s.tier === 1) test({ kind: 'slot', id: s.id }, `Zone ${s.zoneId} · Bay ${String(s.bay).padStart(2, '0')}`, 'Storage bay', [`${s.zoneId}-${String(s.bay).padStart(2, '0')}`]);
+        if (s.tier === 1) test({ kind: 'slot', id: s.id }, `${tr('Zone')} ${s.zoneId} · ${tr('Bay')} ${String(s.bay).padStart(2, '0')}`, tr('Storage bay'), [`${s.zoneId}-${String(s.bay).padStart(2, '0')}`]);
     return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, 8);
   }, [q, containers, trucks, drivers, forklifts]);
 
@@ -76,7 +78,7 @@ export function SearchBox() {
   };
 
   return (
-    <div className="relative w-[340px]">
+    <div className="relative w-[200px] lg:w-[260px] xl:w-[340px]">
       <div className="flex h-9 items-center gap-2 rounded-xl border border-black/5 bg-neutral-100 px-3 focus-within:border-brand/40 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/15">
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-neutral-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
           <circle cx="9" cy="9" r="5.5" />
@@ -102,14 +104,14 @@ export function SearchBox() {
               input.current?.blur();
             }
           }}
-          placeholder="Search container, truck, driver, bay…"
+          placeholder={tr('Search container, truck, driver, bay…')}
           className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-neutral-400"
         />
         <kbd className="rounded border border-black/10 bg-white px-1.5 text-[10px] font-medium text-neutral-400">/</kbd>
       </div>
       {open && q.trim().length >= 2 && (
-        <div className="card absolute top-11 right-0 z-40 w-[420px] overflow-hidden py-1.5">
-          {hits.length === 0 && <div className="px-4 py-3 text-[13px] text-neutral-500">No matches for “{q}”.</div>}
+        <div className="card absolute top-11 right-0 z-40 w-[min(420px,calc(100vw-24px))] overflow-hidden py-1.5">
+          {hits.length === 0 && <div className="px-4 py-3 text-[13px] text-neutral-500">{tr('No matches for “{q}”.', { q })}</div>}
           {hits.map((h, i) => (
             <button
               key={`${h.ref.kind}:${h.ref.id}`}

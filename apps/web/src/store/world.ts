@@ -142,6 +142,7 @@ export const useWorld = create<WorldState>((set, get) => ({
       forklifts: mergeRows(s.forklifts, patch.forklifts),
       docks: mergeRows(s.docks, patch.docks),
       shipments: mergeRows(s.shipments, patch.shipments),
+      drivers: mergeRows(s.drivers, patch.drivers),
       shipmentByContainer,
       motions,
       movements: e.movement ? [e.movement, ...s.movements].slice(0, MOVEMENT_CAP) : s.movements,

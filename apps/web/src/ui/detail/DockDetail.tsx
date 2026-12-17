@@ -5,6 +5,7 @@ import { containersOnTruck, queueFor } from '../../lib/derive';
 import { fmtRelative, fmtTime, humanize } from '../format';
 import { DetailHeader } from './DetailHeader';
 import { Empty, EntityLink, History, Pill, Progress, Section, Stat, truckTone } from './parts';
+import { t as tr } from '../../lib/i18n';
 
 export function DockDetail({ id }: { id: string }) {
   const dock = DOCK_BY_ID.get(id);
@@ -23,15 +24,15 @@ export function DockDetail({ id }: { id: string }) {
       <DetailHeader
         kind="dock"
         id={id}
-        title={`Dock ${dock.label}`}
-        subtitle={DEPARTMENT_BY_ID.get(dock.departmentId)?.name}
+        title={`${tr('Dock')} ${dock.label}`}
+        subtitle={tr(DEPARTMENT_BY_ID.get(dock.departmentId)?.name ?? '')}
         pill={truck ? <Pill tone="active">Occupied</Pill> : <Pill tone="pending">Free</Pill>}
       />
       <Section title="At the dock">
         {truck ? (
           <div className="space-y-3">
             <div className="-mx-2.5">
-              <EntityLink kind="truck" id={truck.id} title={`${truck.plateNumber} · ${truck.company}`} subtitle={`${cargo.length} item(s) on board`} right={<Pill tone={truckTone[truck.status]}>{humanize(truck.status)}</Pill>} />
+              <EntityLink kind="truck" id={truck.id} title={`${truck.plateNumber} · ${truck.company}`} subtitle={tr('{n} item(s) on board', { n: cargo.length })} right={<Pill tone={truckTone[truck.status]}>{humanize(truck.status)}</Pill>} />
             </div>
             {(truck.status === 'LOADING' || truck.status === 'UNLOADING') && <Progress value={truck.progress} label={`${humanize(truck.status)}`} />}
           </div>
@@ -39,7 +40,7 @@ export function DockDetail({ id }: { id: string }) {
           <Empty>No truck at this dock. It will take the next truck in the queue.</Empty>
         )}
       </Section>
-      <Section title="Scheduled next" aside={<span className="text-[11px] text-neutral-400">{DEPARTMENT_BY_ID.get(dock.departmentId)?.name} queue</span>}>
+      <Section title="Scheduled next" aside={<span className="text-[11px] text-neutral-400">{tr('{dept} queue', { dept: tr(DEPARTMENT_BY_ID.get(dock.departmentId)?.name ?? '') })}</span>}>
         {queue.length ? (
           <div className="-mx-2.5 space-y-0.5">
             {queue.slice(0, 5).map((t) => (
@@ -48,7 +49,7 @@ export function DockDetail({ id }: { id: string }) {
                 kind="truck"
                 id={t.id}
                 title={`${t.plateNumber} · ${t.company}`}
-                subtitle={t.status === 'EN_ROUTE' ? `ETA ${fmtTime(t.eta)} (${fmtRelative(t.eta)})` : `${humanize(t.status)}${t.stallId ? ` in ${t.stallId}` : ''}`}
+                subtitle={t.status === 'EN_ROUTE' ? `${tr('ETA')} ${fmtTime(t.eta)} (${fmtRelative(t.eta)})` : `${humanize(t.status)}${t.stallId ? ` · ${t.stallId}` : ''}`}
                 right={<Pill tone={truckTone[t.status]}>{humanize(t.status)}</Pill>}
               />
             ))}

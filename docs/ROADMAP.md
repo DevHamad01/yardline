@@ -78,13 +78,13 @@ My suggested order: Bonded/Customs → Empty Depot → Hazmat. These three reuse
 - **Done in Phase 9.** **Alerts:** a truck late beyond its slot, a container stored too long (dwell time), a forklift battery low, a dock busy too long. Shown as a bell icon plus a highlight in the scene.
 - **Done in Phase 9.** **Heatmap view:** colour bays by fill level or dwell time, to spot crowded and idle areas at a glance.
 - **Done in Phase 9.** **KPIs over time:** truck turnaround time, dock use per hour, containers in and out per day, as small charts.
-- **Actions from the UI:** book a shipment, add a truck, move a container, release a customs hold. Right now everything is simulated; this would make it usable as a real tool.
+- **Done in Phase 10.** **Actions from the UI:** book a shipment, add a truck, move a container, release a customs hold. Right now everything is simulated; this would make it usable as a real tool.
 
 ### Product
-- **Login and roles:** admin, yard operator and viewer.
-- **Urdu / English toggle,** and times shown in Pakistan time (PKT).
-- **Reports:** export daily movements and stock as CSV or PDF.
-- **Tablet layout** for supervisors walking the yard.
+- **Skipped for now (your call on 2026-12-17).** **Login and roles:** admin, yard operator and viewer.
+- **Done in Phase 10.** **Urdu / English toggle,** and times shown in Pakistan time (PKT).
+- **Done in Phase 10** (CSV, plus a printable shift report for PDF). **Reports:** export daily movements and stock as CSV or PDF.
+- **Done in Phase 10.** **Tablet layout** for supervisors walking the yard.
 
 ### Visual polish
 - Proper 3D models (GLB) for trucks, forklifts and buildings. The code is already set up for this.

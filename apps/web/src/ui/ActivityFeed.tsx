@@ -6,6 +6,7 @@ import { useSelection, type EntityRef } from '../store/selection';
 import { truckDepartment } from '../lib/derive';
 import { EntityIcon } from './Icons';
 import { fmtRelative } from './format';
+import { t } from '../lib/i18n';
 
 const VERB: Record<string, string> = {
   TRUCK_SCHEDULED: 'Booked',
@@ -32,8 +33,10 @@ const VERB: Record<string, string> = {
   CUSTOMS_CALLED: 'Customs',
   CUSTOMS_INSPECTION: 'Inspection',
   CUSTOMS_CLEARED: 'Cleared',
+  MOVE_REQUESTED: 'Move requested',
+  TRUCK_ADDED: 'New truck',
 };
-const STRONG = new Set(['TRUCK_ARRIVED', 'CONTAINER_STORED', 'TRUCK_DEPARTED', 'CONTAINER_LOADED', 'CUSTOMS_CLEARED']);
+const STRONG = new Set(['TRUCK_ARRIVED', 'CONTAINER_STORED', 'TRUCK_DEPARTED', 'CONTAINER_LOADED', 'CUSTOMS_CLEARED', 'TRUCK_ADDED']);
 
 /** Where a feed row should take you when clicked. */
 function targetOf(m: Movement, w: ReturnType<typeof useWorld.getState>): EntityRef | null {
@@ -56,8 +59,8 @@ export function ActivityFeed() {
   const select = useSelection((s) => s.select);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 10_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 10_000);
+    return () => clearInterval(timer);
   }, []);
 
   const rows = useMemo(() => {
@@ -72,25 +75,25 @@ export function ActivityFeed() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-black/5 px-5 pt-4 pb-3">
+      <div className="flex items-center justify-between border-b border-black/5 pt-4 pr-14 pb-3 pl-5">
         <div>
-          <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Live activity</div>
-          <div className="mt-0.5 text-[15px] font-semibold text-ink">What's happening in the yard</div>
+          <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">{t('Live activity')}</div>
+          <div className="mt-0.5 text-[15px] font-semibold text-ink">{t("What's happening in the yard")}</div>
         </div>
         {replayAt !== null ? (
           <span className="flex items-center gap-1.5 rounded-full bg-neutral-100 px-2 py-1 text-[11px] font-semibold text-neutral-600">
             <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" />
-            Replay
+            {t('Replay')}
           </span>
         ) : (
           <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold ${connection === 'live' ? 'bg-brand-pale text-brand-deep' : 'bg-neutral-100 text-neutral-500'}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${connection === 'live' ? 'animate-pulse bg-brand' : 'bg-neutral-400'}`} />
-            {connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting' : 'Offline'}
+            {t(connection === 'live' ? 'Live' : connection === 'connecting' ? 'Connecting' : 'Offline')}
           </span>
         )}
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
-        {rows.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-neutral-500">{department === 'all' ? 'No activity yet.' : 'Nothing has happened here in the last few minutes.'}</li>}
+        {rows.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-neutral-500">{t(department === 'all' ? 'No activity yet.' : 'Nothing has happened here in the last few minutes.')}</li>}
         {rows.map((m) => {
           const target = targetOf(m, useWorld.getState());
           return (
@@ -106,7 +109,7 @@ export function ActivityFeed() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] leading-snug text-ink">{m.message}</span>
                   <span className="mt-0.5 block text-[11px] text-neutral-500">
-                    {VERB[m.type] ?? m.type.toLowerCase()} · {fmtRelative(m.at, replayAt ?? now)}
+                    {VERB[m.type] ? t(VERB[m.type]) : m.type.toLowerCase()} · {fmtRelative(m.at, replayAt ?? now)}
                   </span>
                 </span>
               </button>

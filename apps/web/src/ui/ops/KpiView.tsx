@@ -3,6 +3,7 @@ import { REPLAY_HOURS, type KpiBucket, type Kpis } from '@yardline/shared';
 import { api } from '../../lib/api';
 import { fmtTime } from '../format';
 import { CHART, Tooltip, niceMax, useWidth } from './chartParts';
+import { t as tr } from '../../lib/i18n';
 
 interface Measure {
   key: string;
@@ -49,11 +50,11 @@ export function KpiView() {
     <div className="px-5 pt-4 pb-5">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <div className="text-[13px] font-semibold text-ink">Last {kpis.hours} hours</div>
-          <div className="text-[12px] text-neutral-500">Per hour. The current hour, still filling up, is in orange.</div>
+          <div className="text-[13px] font-semibold text-ink">{tr('Last {n} hours', { n: kpis.hours })}</div>
+          <div className="text-[12px] text-neutral-500">{tr('Per hour. The current hour, still filling up, is in orange.')}</div>
         </div>
         <button onClick={() => setTable((v) => !v)} className="h-8 rounded-lg border border-black/10 px-3 text-[12px] font-medium text-neutral-600 hover:border-black/25 hover:text-ink">
-          {table ? 'Show charts' : 'Show table'}
+          {tr(table ? 'Show charts' : 'Show table')}
         </button>
       </div>
       <div className="mt-3 grid grid-cols-5 gap-3">
@@ -79,7 +80,7 @@ export function KpiView() {
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-neutral-50 px-4 py-3">
-      <div className="text-[11px] font-medium text-neutral-500">{label}</div>
+      <div className="text-[11px] font-medium text-neutral-500">{tr(label)}</div>
       <div className="mt-1 text-[22px] leading-none font-semibold text-ink">{value}</div>
     </div>
   );
@@ -107,11 +108,11 @@ function ColumnChart({ measure, buckets }: { measure: Measure; buckets: KpiBucke
 
   return (
     <div className="rounded-xl border border-black/5 px-3 pt-3 pb-1">
-      <div className="px-1 text-[13px] font-semibold text-ink">{measure.title}</div>
-      <div className="px-1 text-[11px] text-neutral-500">{measure.note}</div>
+      <div className="px-1 text-[13px] font-semibold text-ink">{tr(measure.title)}</div>
+      <div className="px-1 text-[11px] text-neutral-500">{tr(measure.note)}</div>
       <div ref={ref} className="relative mt-1" onMouseLeave={() => setHover(null)}>
         {width > 0 && (
-          <svg width={width} height={H} role="img" aria-label={`${measure.title}, per hour`}>
+          <svg width={width} height={H} role="img" aria-label={`${tr(measure.title)}, ${tr('per hour')}`}>
             {ticks.map((tk) => (
               <g key={tk}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(tk)} y2={y(tk)} stroke={CHART.grid} strokeWidth={1} />
@@ -175,7 +176,7 @@ function KpiTable({ kpis }: { kpis: Kpis }) {
           <tr>
             {['Hour', 'Trucks in', 'Trucks out', 'Units stored', 'Units dispatched', 'Dock use', 'Turnaround'].map((h) => (
               <th key={h} className="px-3 py-2 font-medium">
-                {h}
+                {tr(h)}
               </th>
             ))}
           </tr>

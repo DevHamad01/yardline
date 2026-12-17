@@ -3,6 +3,7 @@ import type { ContainerStatus, EntityKind, Movement, TruckStatus } from '@yardli
 import { useSelection } from '../../store/selection';
 import { ArrowRight, EntityIcon } from '../Icons';
 import { fmtDateTime, fmtRelative, humanize } from '../format';
+import { t } from '../../lib/i18n';
 
 export type Tone = 'active' | 'attention' | 'ok' | 'pending' | 'muted';
 
@@ -36,14 +37,14 @@ export const truckTone: Record<TruckStatus, Tone> = {
 };
 
 export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONE[tone]}`}>{typeof children === 'string' ? t(children) : children}</span>;
 }
 
 export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-t border-neutral-100 px-5 py-4">
       <div className="mb-2.5 flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">{title}</h3>
+        <h3 className="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">{t(title)}</h3>
         {aside}
       </div>
       {children}
@@ -56,7 +57,7 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-neutral-500">{k}</dt>
+          <dt className="text-neutral-500">{t(k)}</dt>
           <dd className="text-right font-medium text-ink">{v}</dd>
         </div>
       ))}
@@ -67,9 +68,9 @@ export function KV({ rows }: { rows: [string, ReactNode][] }) {
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="rounded-xl bg-neutral-50 px-3 py-2.5">
-      <div className="text-[11px] text-neutral-500">{label}</div>
-      <div className="mt-0.5 text-[15px] font-semibold text-ink">{value}</div>
-      {sub && <div className="text-[11px] text-neutral-400">{sub}</div>}
+      <div className="text-[11px] text-neutral-500">{t(label)}</div>
+      <div className="mt-0.5 text-[15px] font-semibold text-ink">{typeof value === 'string' ? t(value) : value}</div>
+      {sub && <div className="text-[11px] text-neutral-400">{typeof sub === 'string' ? t(sub) : sub}</div>}
     </div>
   );
 }
@@ -78,15 +79,15 @@ export function Route({ from, to, note }: { from: string; to: string; note?: Rea
   return (
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] text-neutral-500">Origin</div>
+        <div className="text-[11px] text-neutral-500">{t('Origin')}</div>
         <div className="truncate text-[13px] font-semibold">{from}</div>
       </div>
       <div className="flex flex-col items-center text-brand">
         <ArrowRight className="h-5 w-5" />
-        {note && <div className="text-[10px] font-medium text-neutral-400">{note}</div>}
+        {note && <div className="text-[10px] font-medium text-neutral-400">{typeof note === 'string' ? t(note) : note}</div>}
       </div>
       <div className="min-w-0 flex-1 text-right">
-        <div className="text-[11px] text-neutral-500">Destination</div>
+        <div className="text-[11px] text-neutral-500">{t('Destination')}</div>
         <div className="truncate text-[13px] font-semibold">{to}</div>
       </div>
     </div>
@@ -98,7 +99,7 @@ export function Progress({ value, label }: { value: number; label?: ReactNode })
   return (
     <div>
       <div className="mb-1 flex justify-between text-[11px] text-neutral-500">
-        <span>{label}</span>
+        <span>{typeof label === 'string' ? t(label) : label}</span>
         <span className="font-semibold text-ink">{pct}%</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100">
@@ -129,7 +130,7 @@ export function EntityLink({ kind, id, title, subtitle, right }: { kind: EntityK
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl bg-neutral-50 px-3 py-2.5 text-[12px] text-neutral-500">{children}</p>;
+  return <p className="rounded-xl bg-neutral-50 px-3 py-2.5 text-[12px] text-neutral-500">{typeof children === 'string' ? t(children) : children}</p>;
 }
 
 /** Vertical time-stamped event list (newest first unless `ascending`). */

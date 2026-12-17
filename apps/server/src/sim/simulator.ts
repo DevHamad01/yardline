@@ -49,7 +49,7 @@ import {
 import type { Server as IOServer } from 'socket.io';
 import type { Db } from '../db.ts';
 import { rng } from '../seed/data.ts';
-import { toContainer, toDock, toForklift, toMovement, toShipment, toTruck } from '../snapshot.ts';
+import { toContainer, toDock, toDriver, toForklift, toMovement, toShipment, toTruck } from '../snapshot.ts';
 import {
   bayKey,
   chooseSlot,
@@ -101,6 +101,7 @@ interface EmitInput {
   forklifts?: string[];
   docks?: (string | null | undefined)[];
   shipments?: string[];
+  drivers?: string[];
   motions?: Motion[];
 }
 
@@ -211,7 +212,7 @@ export class Simulator {
 
   async emit(e: EmitInput) {
     const db = this.db;
-    const [movement, containers, trucks, forklifts, docks, shipments] = await Promise.all([
+    const [movement, containers, trucks, forklifts, docks, shipments, drivers] = await Promise.all([
       e.movement ? db.movement.create({ data: { ...e.movement, at: new Date() } }) : null,
       e.containers?.length ? db.container.findMany({ where: { id: { in: e.containers } } }) : [],
       e.trucks?.length ? db.truck.findMany({ where: { id: { in: e.trucks } } }) : [],
@@ -220,6 +221,7 @@ export class Simulator {
         ? db.dock.findMany({ where: { id: { in: e.docks.filter((d): d is string => !!d) } }, include: { truck: { select: { id: true } } } })
         : [],
       e.shipments?.length ? db.shipment.findMany({ where: { id: { in: e.shipments } } }) : [],
+      e.drivers?.length ? db.driver.findMany({ where: { id: { in: e.drivers } } }) : [],
     ]);
     const ev: LiveEvent = {
       seq: ++this.seq,
@@ -231,6 +233,7 @@ export class Simulator {
         forklifts: forklifts.map(toForklift),
         docks: docks.map(toDock),
         shipments: shipments.map(toShipment),
+        ...(drivers.length ? { drivers: drivers.map(toDriver) } : {}),
       },
       motions: e.motions ?? [],
     };
@@ -904,6 +907,19 @@ export class Simulator {
   }
 
   // ---- slot-to-slot moves (customs inspection, user requests) -----------------------------------
+
+  /** For operator actions: bays with work in progress, and whether a container already has a job. */
+  workInProgress() {
+    return this.lockedBays();
+  }
+
+  hasJob(containerId: string) {
+    return this.moves.has(containerId) || [...this.working.values()].some((j) => j.containerId === containerId);
+  }
+
+  reservedSlots() {
+    return new Set(this.reserved.keys());
+  }
 
   /** Queue a move; the department's forklift picks it up when free. */
   requestMove(req: MoveRequest) {

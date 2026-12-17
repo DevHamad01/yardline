@@ -4,3 +4,4 @@ export * from './types.ts';
 export * from './motion.ts';
 export * from './routes.ts';
 export * from './ops.ts';
+export * from './actions.ts';

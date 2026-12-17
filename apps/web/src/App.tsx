@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { Scene } from './scene/Scene';
 import { TopBar } from './ui/TopBar';
 import { ViewControls } from './ui/ViewControls';
@@ -8,9 +8,12 @@ import { StatCards } from './ui/StatCards';
 import { FilterBar } from './ui/FilterBar';
 import { BottomBar } from './ui/BottomBar';
 import { OpsOverlay } from './ui/ops/OpsOverlay';
+import { Toasts } from './ui/Toasts';
 import { connectLive } from './lib/live';
+import { useLang } from './lib/i18n';
 
 export function App() {
+  const lang = useLang((s) => s.lang);
   useEffect(() => {
     connectLive();
   }, []);
@@ -19,14 +22,18 @@ export function App() {
       <div className="absolute inset-0">
         <Scene />
       </div>
-      <TopBar />
-      <StatCards />
-      <FilterBar />
-      <BottomBar />
-      <ViewControls />
-      <DetailPanel />
-      <OpsOverlay />
-      <LoadingScreen />
+      {/* the interface remounts when the language changes; the 3D scene does not */}
+      <Fragment key={lang}>
+        <TopBar />
+        <StatCards />
+        <FilterBar />
+        <BottomBar />
+        <ViewControls />
+        <DetailPanel />
+        <OpsOverlay />
+        <Toasts />
+        <LoadingScreen />
+      </Fragment>
     </div>
   );
 }

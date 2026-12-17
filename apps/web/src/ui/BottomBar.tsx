@@ -6,6 +6,7 @@ import { useWorld } from '../store/world';
 import { ArrowRight } from './Icons';
 import { ReplayBar } from './ReplayBar';
 import { fmtTime, humanize } from './format';
+import { t as tr } from '../lib/i18n';
 
 interface Step {
   label: string;
@@ -34,7 +35,7 @@ function Stepper({ steps, current }: { steps: Step[]; current: number }) {
               )}
               {now && <span className="h-2 w-2 rounded-full bg-brand" />}
             </span>
-            <span className={`mt-2 text-[12px] font-semibold ${i <= current ? 'text-ink' : 'text-neutral-400'}`}>{s.label}</span>
+            <span className={`mt-2 text-[12px] font-semibold ${i <= current ? 'text-ink' : 'text-neutral-400'}`}>{tr(s.label)}</span>
             <span className="mt-0.5 text-[11px] text-neutral-500 tabular-nums">{s.detail}</span>
           </li>
         );
@@ -46,7 +47,7 @@ function Stepper({ steps, current }: { steps: Step[]; current: number }) {
 function Shell({ title, sub, children }: { title: ReactNode; sub: ReactNode; children: ReactNode }) {
   return (
     <div className="card pointer-events-auto flex items-center gap-6 px-5 py-4">
-      <div className="w-[210px] shrink-0">
+      <div className="w-[150px] shrink-0 xl:w-[210px]">
         <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">{title}</div>
         <div className="mt-1 text-[13px] text-ink">{sub}</div>
       </div>
@@ -62,15 +63,15 @@ function ShipmentTracker({ containerId }: { containerId: string }) {
   const sh = useWorld((s) => s.shipmentByContainer[containerId]);
   if (!c || !sh) return null;
   const steps: Step[] = [
-    { label: 'Arrived', detail: sh.actualArrival ? fmtTime(sh.actualArrival) : `ETA ${fmtTime(sh.plannedArrival)}` },
-    { label: 'In storage', detail: c.slotId ?? (SHIPMENT_STEP[c.status] > 1 ? 'done' : '—') },
-    { label: 'Loading', detail: sh.outboundTruckId ? (c.status === 'LOADING' ? 'now' : 'booked') : sh.plannedDeparture ? `plan ${fmtTime(sh.plannedDeparture)}` : '—' },
+    { label: 'Arrived', detail: sh.actualArrival ? fmtTime(sh.actualArrival) : `${tr('ETA')} ${fmtTime(sh.plannedArrival)}` },
+    { label: 'In storage', detail: c.slotId ?? (SHIPMENT_STEP[c.status] > 1 ? tr('done') : '—') },
+    { label: 'Loading', detail: sh.outboundTruckId ? tr(c.status === 'LOADING' ? 'now' : 'booked') : sh.plannedDeparture ? `${tr('plan')} ${fmtTime(sh.plannedDeparture)}` : '—' },
     { label: 'In transit', detail: sh.actualDeparture ? fmtTime(sh.actualDeparture) : '—' },
     { label: 'Delivered', detail: sh.deliveredAt ? fmtTime(sh.deliveredAt) : '—' },
   ];
   return (
     <Shell
-      title={`Shipment ${sh.id}`}
+      title={`${tr('Shipment')} ${sh.id}`}
       sub={
         <span className="flex items-center gap-1.5">
           <span className="truncate">{sh.origin.split(',')[0]}</span>
@@ -91,14 +92,14 @@ function TruckTracker({ truckId }: { truckId: string }) {
   if (!t) return null;
   const working = t.status === 'LOADING' ? 'Loading' : 'Unloading';
   const steps: Step[] = [
-    { label: 'En route', detail: t.status === 'EN_ROUTE' && t.eta ? `ETA ${fmtTime(t.eta)}` : t.origin.split(',')[0] },
-    { label: t.status === 'WAITING' ? 'Waiting' : 'At gate', detail: t.status === 'WAITING' ? t.stallId : 'check-in' },
+    { label: 'En route', detail: t.status === 'EN_ROUTE' && t.eta ? `${tr('ETA')} ${fmtTime(t.eta)}` : t.origin.split(',')[0] },
+    { label: t.status === 'WAITING' ? 'Waiting' : 'At gate', detail: t.status === 'WAITING' ? t.stallId : tr('check-in') },
     { label: 'Docking', detail: t.dockId ?? '—' },
-    { label: working, detail: TRUCK_STEP[t.status] === 3 ? `${Math.round(t.progress * 100)}%` : TRUCK_STEP[t.status] > 3 ? 'done' : '—' },
+    { label: working, detail: TRUCK_STEP[t.status] === 3 ? `${Math.round(t.progress * 100)}%` : TRUCK_STEP[t.status] > 3 ? tr('done') : '—' },
     { label: 'Departed', detail: t.destination.split(',')[0] },
   ];
   return (
-    <Shell title={`Trip · ${t.plateNumber}`} sub={<span className="font-medium">{humanize(t.status)}</span>}>
+    <Shell title={`${tr('Trip')} · ${t.plateNumber}`} sub={<span className="font-medium">{tr(humanize(t.status))}</span>}>
       <Stepper steps={steps} current={TRUCK_STEP[t.status]} />
     </Shell>
   );
@@ -113,9 +114,9 @@ function DockStrip() {
   return (
     <div className="card pointer-events-auto flex items-center gap-4 px-4 py-3">
       <div className="shrink-0 pl-1">
-        <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Docks</div>
+        <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">{tr('Docks')}</div>
         <div className="mt-0.5 text-[13px] font-semibold text-ink tabular-nums">
-          {list.filter((d) => docks[d.id]?.truckId).length}/{list.length} busy
+          {tr('{n}/{total} busy', { n: list.filter((d) => docks[d.id]?.truckId).length, total: list.length })}
         </div>
       </div>
       <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
@@ -132,7 +133,7 @@ function DockStrip() {
                 {d.label}
                 <span className={`h-1.5 w-1.5 rounded-full ${busy ? 'bg-brand' : 'bg-neutral-300'}`} />
               </span>
-              <span className="mt-0.5 truncate text-[11px] text-neutral-500">{t ? `${t.plateNumber} · ${humanize(t.status)}` : 'Free'}</span>
+              <span className="mt-0.5 truncate text-[11px] text-neutral-500">{t ? `${t.plateNumber} · ${tr(humanize(t.status))}` : tr('Free')}</span>
             </button>
           );
         })}
@@ -146,15 +147,19 @@ export function BottomBar() {
   const ready = useWorld((s) => s.status === 'ready');
   const selected = useSelection((s) => s.selected);
   const replay = useWorld((s) => s.mode === 'replay');
+  const feedOpen = useUi((s) => s.feedOpen);
   if (!ready) return null;
+  // the right panel takes 400 px; on tablets the bar gives way to it instead of squeezing
+  const panel = !!selected || feedOpen;
+  const box = `pointer-events-none absolute bottom-3 left-[76px] z-10 md:bottom-5 md:left-[88px] ${panel ? 'right-[420px] max-lg:hidden' : 'right-3 md:right-5'}`;
   if (replay)
     return (
-      <div className="pointer-events-none absolute right-[420px] bottom-5 left-[88px] z-10">
+      <div className={box}>
         <ReplayBar />
       </div>
     );
   let content: ReactNode = <DockStrip />;
   if (selected?.kind === 'container') content = <ShipmentTracker containerId={selected.id} />;
   else if (selected?.kind === 'truck') content = <TruckTracker truckId={selected.id} />;
-  return <div className="pointer-events-none absolute right-[420px] bottom-5 left-[88px] z-10">{content}</div>;
+  return <div className={box}>{content}</div>;
 }

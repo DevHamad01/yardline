@@ -3,6 +3,7 @@ import { useWorld } from '../../store/world';
 import { fmtKg, humanize } from '../format';
 import { DetailHeader } from './DetailHeader';
 import { Empty, EntityLink, History, KV, Pill, Progress, Section, type Tone } from './parts';
+import { t as tr } from '../../lib/i18n';
 
 const TONE: Record<string, Tone> = { IDLE: 'pending', TO_PICKUP: 'attention', CARRYING: 'active', RETURNING: 'ok', CHARGING: 'muted' };
 const TASK: Record<string, string> = {
@@ -25,11 +26,11 @@ export function ForkliftDetail({ id }: { id: string }) {
         kind="forklift"
         id={id}
         title={f.code}
-        subtitle={`${f.kind === 'HEAVY' ? 'Container handler' : 'Pallet forklift'} · ${DEPARTMENT_BY_ID.get(f.departmentId)?.name}`}
+        subtitle={`${tr(f.kind === 'HEAVY' ? 'Container handler' : 'Pallet forklift')} · ${tr(DEPARTMENT_BY_ID.get(f.departmentId)?.name ?? '')}`}
         pill={<Pill tone={TONE[f.status] ?? 'pending'}>{humanize(f.status)}</Pill>}
       />
       <Section title="Current task">
-        <p className="mb-3 text-[13px] font-medium">{TASK[f.status] ?? humanize(f.status)}</p>
+        <p className="mb-3 text-[13px] font-medium">{TASK[f.status] ? tr(TASK[f.status]) : humanize(f.status)}</p>
         {container ? (
           <div className="-mx-2.5">
             <EntityLink kind="container" id={container.id} title={container.id} subtitle={`${container.contents} · ${fmtKg(container.weightKg)}`} />
@@ -42,8 +43,8 @@ export function ForkliftDetail({ id }: { id: string }) {
         <KV
           rows={[
             ['Operator', f.operator],
-            ['Type', f.kind === 'HEAVY' ? 'Heavy (containers)' : 'Light (pallets)'],
-            ['Department', DEPARTMENT_BY_ID.get(f.departmentId)?.name ?? '—'],
+            ['Type', tr(f.kind === 'HEAVY' ? 'Heavy (containers)' : 'Light (pallets)')],
+            ['Department', tr(DEPARTMENT_BY_ID.get(f.departmentId)?.name ?? '—')],
           ]}
         />
         <div className="mt-3">

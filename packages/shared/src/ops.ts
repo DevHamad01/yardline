@@ -67,3 +67,15 @@ export interface Kpis {
 
 /** How far back the replay slider reaches. */
 export const REPLAY_HOURS = 12;
+
+/** Numbers for the printable shift report. */
+export interface ShiftReport {
+  generatedAt: string;
+  from: string;
+  hours: number;
+  kpis: Kpis;
+  events: { trucksArrived: number; trucksDeparted: number; unitsStored: number; unitsDispatched: number; customsCleared: number; moves: number };
+  departments: { id: string; name: string; stored: number; capacity: number; onHold: number; inTransit: number }[];
+  topCustomers: { name: string; units: number }[];
+  alerts: { title: string; detail: string }[];
+}

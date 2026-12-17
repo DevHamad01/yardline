@@ -47,6 +47,10 @@ On the first run the server creates the SQLite database at `apps/server/prisma/d
 - **Operations:** the dock schedule (who was, is and will be at each dock over the last 3 hours, with trucks on their way) and performance charts per hour (trucks, cargo in and out, dock use, turnaround). Both have a table view.
 - **Alerts:** the bell lists late trucks, trucks waiting long for a dock, docks busy too long, forklifts low on battery, cargo stored over 14 days and bonded cargo held over 48 hours. Trucks and forklifts with a warning carry an orange "!" in the scene. Click an alert to fly to it.
 - **Bottom bar:** shows the shipment timeline for a selected container, the trip progress for a selected truck, and dock occupancy when nothing is selected.
+- **Actions:** a container's panel has **Release hold** (bonded cargo), **Move** (pick a free slot; a forklift carries it over) and **Book pickup**. A truck that is off site has **Book a trip**. Operations → **Book shipment** books a truck to deliver, collect or both; **Fleet** lists every truck and adds new ones. Actions are off while replaying.
+- **Reports:** Operations → **Reports** downloads the stock list and the movement log as CSV, and opens a one-page shift report that prints or saves as PDF (`?report=shift&hours=12`).
+- **Language and time:** the اردو / EN button switches the interface between English and Urdu (remembered per browser). Event messages from the yard stay in English. All times are Pakistan time (PKT); the clock in the top bar shows it.
+- **Tablets:** on screens narrower than about 1100 px the activity feed starts folded away (the **Live activity** button opens it), the stat cards shrink, and buttons grow for touch.
 
 ## Scripts
 
@@ -97,6 +101,7 @@ apps/web          React + Vite + Tailwind, React Three Fiber + drei, Zustand
 - **The simulator** (`apps/server/src/sim`) runs continuously. It books trips, sends trucks through the gate, assigns docks or a waiting stall, sends forklifts to unload and load, and sends trucks away. Each step writes a `Movement` row, updates the affected records, and emits one `yard:event` over Socket.IO with the changed rows and the motion to play.
 - **Motions** are timed scripts (drive along a path, turn, lift, side-shift, wait) built on the server from shared route code. Browsers replay them against the server clock, so every client shows the same frame, and a page reload joins a move halfway through. The scene settles on the database state when the motion ends.
 - **Live updates** carry a sequence number. If a client misses one, or reconnects, it reloads the snapshot and replays what it buffered.
+- **Operator actions** (`POST /api/containers/:id/release`, `/api/containers/:id/move`, `/api/bookings`, `/api/trucks`) run on the simulator's own queue (`apps/server/src/sim/actions.ts`), so they never race a forklift or a truck. Each one checks the yard as it is at that moment, answers `{ ok, message }` or `{ ok: false, error }`, and is logged and pushed like any other event.
 - **Detail panels** use a registry in `apps/web/src/ui/detail`. To add an entity type, write one component and add one line to the registry.
 - **Rendering:** stored cargo uses `InstancedMesh` (a handful of draw calls for any number of containers). Static scenery and truck bodies are merged into a few meshes per material at load (`StaticMerge`). With 257 stored containers the scene draws about 450 calls per frame, including shadow and ambient-occlusion passes.
 - **Models** are built from primitives in `apps/web/src/scene/models`, one component per vehicle. A GLB can later replace a component's body without changing its callers.

@@ -5,6 +5,7 @@ import { useSelection } from '../store/selection';
 import { useWorld } from '../store/world';
 import { BellIcon, EntityIcon } from './Icons';
 import { fmtRelative } from './format';
+import { t } from '../lib/i18n';
 
 /** Bell in the top bar: warnings that need someone, then information. Clicking one flies to it. */
 export function AlertsMenu() {
@@ -37,8 +38,8 @@ export function AlertsMenu() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label={`Alerts: ${warnings.length} need attention`}
-        title="Alerts"
+        aria-label={`${t('Alerts')}: ${t('{n} need attention', { n: warnings.length })}`}
+        title={t('Alerts')}
         className={`relative grid h-9 w-9 place-items-center rounded-xl border transition-colors ${open ? 'border-ink bg-white text-ink' : 'border-black/10 bg-neutral-50 text-neutral-600 hover:border-black/25 hover:text-ink'}`}
       >
         <BellIcon />
@@ -49,18 +50,18 @@ export function AlertsMenu() {
         )}
       </button>
       {open && (
-        <div className="card absolute top-11 right-0 z-50 flex max-h-[min(560px,calc(100vh-90px))] w-[400px] flex-col overflow-hidden">
+        <div className="card absolute top-11 right-0 z-50 flex max-h-[min(560px,calc(100vh-90px))] w-[min(400px,calc(100vw-24px))] flex-col overflow-hidden">
           <div className="border-b border-black/5 px-4 pt-3.5 pb-3">
-            <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">Alerts</div>
+            <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">{t('Alerts')}</div>
             <div className="mt-0.5 text-[14px] font-semibold text-ink">
-              {warnings.length ? `${warnings.length} need${warnings.length === 1 ? 's' : ''} attention` : 'Nothing needs attention'}
+              {warnings.length ? (warnings.length === 1 ? t('1 needs attention') : t('{n} need attention', { n: warnings.length })) : t('Nothing needs attention')}
             </div>
-            {replay && <div className="mt-1 text-[11px] text-neutral-500">Alerts are about the yard right now, not the replayed moment.</div>}
+            {replay && <div className="mt-1 text-[11px] text-neutral-500">{t('Alerts are about the yard right now, not the replayed moment.')}</div>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {warnings.length > 0 && <Group title="Needs attention" items={warnings} expanded={expanded} setExpanded={setExpanded} close={() => setOpen(false)} />}
-            {infos.length > 0 && <Group title="For information" items={infos} expanded={expanded} setExpanded={setExpanded} close={() => setOpen(false)} />}
-            {!alerts.length && <div className="px-3 py-8 text-center text-[13px] text-neutral-500">All clear: no late trucks, long waits or low batteries.</div>}
+            {warnings.length > 0 && <Group title={t('Needs attention')} items={warnings} expanded={expanded} setExpanded={setExpanded} close={() => setOpen(false)} />}
+            {infos.length > 0 && <Group title={t('For information')} items={infos} expanded={expanded} setExpanded={setExpanded} close={() => setOpen(false)} />}
+            {!alerts.length && <div className="px-3 py-8 text-center text-[13px] text-neutral-500">{t('All clear: no late trucks, long waits or low batteries.')}</div>}
           </div>
         </div>
       )}
@@ -91,7 +92,7 @@ function Group({ title, items, expanded, setExpanded, close }: { title: string; 
                 <span className="block text-[13px] leading-snug font-medium text-ink">{a.title}</span>
                 <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500">{a.detail}</span>
                 <span className="mt-0.5 block text-[11px] text-neutral-400">
-                  {[dept, a.since ? `since ${fmtRelative(a.since)}` : null, a.items?.length ? (isOpen ? 'hide list' : `show ${a.items.length}`) : null].filter(Boolean).join(' · ')}
+                  {[dept ? t(dept) : null, a.since ? `${t('since')} ${fmtRelative(a.since)}` : null, a.items?.length ? (isOpen ? t('hide list') : t('show {n}', { n: a.items.length })) : null].filter(Boolean).join(' · ')}
                 </span>
               </span>
             </button>

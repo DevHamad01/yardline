@@ -61,3 +61,37 @@ body,
   background: #fff; border: 3px solid var(--color-brand); box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
 }
 .replay-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--color-brand); }
+
+/* form controls used by the action forms */
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #737373; font-weight: 500; }
+.input {
+  height: 36px; border-radius: 10px; border: 1px solid rgb(0 0 0 / 0.12); background: #fff; padding: 0 10px;
+  font-size: 13px; color: var(--color-ink); outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.input:focus { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(255 106 0 / 0.15); }
+.input:disabled { background: #f5f5f4; color: #a3a3a3; }
+select.input { padding-right: 28px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px;
+  border-radius: 10px; font-size: 13px; font-weight: 600; transition: background-color .15s, color .15s, border-color .15s;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--color-brand); color: #fff; }
+.btn-primary:not(:disabled):hover { background: var(--color-brand-deep); }
+.btn-dark { background: var(--color-ink); color: #fff; }
+.btn-dark:not(:disabled):hover { background: #333; }
+.btn-ghost { border: 1px solid rgb(0 0 0 / 0.12); background: #fff; color: var(--color-ink); }
+.btn-ghost:not(:disabled):hover { border-color: rgb(0 0 0 / 0.3); }
+
+/* the printable report scrolls like a normal page (the app itself is a fixed full-screen canvas) */
+html:has(.report), html:has(.report) body, html:has(.report) #root { height: auto; overflow: visible; }
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  .report { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Urdu: Inter has no Urdu letters, so the browser takes those from the next font; a little more line height */
+.lang-ur body { font-family: 'Inter Variable', 'Segoe UI', 'Noto Naskh Arabic', 'Noto Sans Arabic', system-ui, sans-serif; }
+.lang-ur :where(p, li, label, h4, td, th, button, span) { line-height: 1.55; }
+/* Urdu runs right to left inside each label while the layout stays as it is; numbers and IDs keep their order */
+.lang-ur :where(div, span, p, li, label, h1, h2, h3, h4, dt, dd, td, th, button, a, option, input) { unicode-bidi: plaintext; }

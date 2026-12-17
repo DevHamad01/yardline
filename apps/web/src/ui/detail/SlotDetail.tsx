@@ -4,6 +4,7 @@ import { useWorld } from '../../store/world';
 import { fmtKg, humanize } from '../format';
 import { DetailHeader } from './DetailHeader';
 import { Empty, EntityLink, Pill, Section, Stat, containerTone } from './parts';
+import { t as tr } from '../../lib/i18n';
 
 /** A storage bay (a stack of slots). `id` is any slot in the bay. */
 export function SlotDetail({ id }: { id: string }) {
@@ -30,9 +31,9 @@ export function SlotDetail({ id }: { id: string }) {
       <DetailHeader
         kind="slot"
         id={id}
-        title={zone.size === 'bulk' ? `Silo ${slot.bay}` : `${zone.id}-${bay}`}
-        subtitle={`${zone.name} · ${DEPARTMENT_BY_ID.get(zone.departmentId)?.name}`}
-        pill={used === 0 ? <Pill tone="pending">Free</Pill> : used === zone.tiers ? <Pill tone="ok">Full</Pill> : <Pill tone="attention">{`${used}/${zone.tiers} occupied`}</Pill>}
+        title={zone.size === 'bulk' ? `${tr('Silo')} ${slot.bay}` : `${zone.id}-${bay}`}
+        subtitle={`${tr(zone.name)} · ${tr(DEPARTMENT_BY_ID.get(zone.departmentId)?.name ?? '')}`}
+        pill={used === 0 ? <Pill tone="pending">Free</Pill> : used === zone.tiers ? <Pill tone="ok">Full</Pill> : <Pill tone="attention">{tr('{n}/{total} occupied', { n: used, total: zone.tiers })}</Pill>}
       />
       <Section title="Stack">
         <div className="space-y-1.5">
@@ -46,7 +47,7 @@ export function SlotDetail({ id }: { id: string }) {
             ) : (
               <div key={sid} className="flex items-center justify-between rounded-xl border border-dashed border-neutral-200 px-3 py-2.5 text-[12px] text-neutral-400">
                 <span className="font-mono">{sid}</span>
-                <span>{sid === nextTier ? 'Next free tier' : 'Empty'}</span>
+                <span>{tr(sid === nextTier ? 'Next free tier' : 'Empty')}</span>
               </div>
             );
           })}
@@ -55,14 +56,14 @@ export function SlotDetail({ id }: { id: string }) {
       <Section title="Capacity">
         <div className="grid grid-cols-2 gap-2">
           <Stat label={zone.size === 'bulk' ? 'Levels filled' : 'Tiers used'} value={`${used} / ${zone.tiers}`} />
-          <Stat label="Slot size" value={zone.size === 'pallet' ? 'Pallet' : zone.size === 'bulk' ? 'Bulk lot (~25 t)' : `${zone.size}${zone.reefer ? ' reefer' : ''}`} />
+          <Stat label="Slot size" value={zone.size === 'pallet' ? tr('Pallet') : zone.size === 'bulk' ? tr('Bulk lot (~25 t)') : `${zone.size}${zone.reefer ? ` ${tr('reefer')}` : ''}`} />
         </div>
       </Section>
       <Section title="Incoming for this department">
         {incoming.length ? (
           <div className="-mx-2.5 space-y-0.5">
             {incoming.slice(0, 5).map((c) => (
-              <EntityLink key={c.id} kind="container" id={c.id} title={c.id} subtitle={`${c.contents} · from ${c.origin}`} right={<Pill tone={containerTone[c.status]}>{humanize(c.status)}</Pill>} />
+              <EntityLink key={c.id} kind="container" id={c.id} title={c.id} subtitle={`${c.contents} · ${tr('from')} ${c.origin}`} right={<Pill tone={containerTone[c.status]}>{humanize(c.status)}</Pill>} />
             ))}
           </div>
         ) : (

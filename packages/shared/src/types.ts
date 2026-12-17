@@ -223,6 +223,7 @@ export interface StatePatch {
   forklifts?: Forklift[];
   docks?: Dock[];
   shipments?: Shipment[];
+  drivers?: Driver[];
 }
 
 /** One step of the yard simulation, pushed to clients over the socket ("yard:event"). */

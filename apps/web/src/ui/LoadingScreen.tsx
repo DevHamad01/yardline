@@ -1,5 +1,6 @@
 import { useWorld } from '../store/world';
 import { Logo } from './Logo';
+import { t } from '../lib/i18n';
 
 /** Covers the canvas until the first snapshot arrives; shows a retry on failure. */
 export function LoadingScreen() {
@@ -14,12 +15,12 @@ export function LoadingScreen() {
         {status === 'error' ? (
           <>
             <p className="text-sm text-neutral-600">
-              Can't reach the yard server.
+              {t("Can't reach the yard server.")}
               <br />
               <span className="text-xs text-neutral-400">{error}</span>
             </p>
             <button onClick={load} className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-charcoal">
-              Retry
+              {t('Retry')}
             </button>
           </>
         ) : (
@@ -27,7 +28,7 @@ export function LoadingScreen() {
             <div className="h-1 w-full overflow-hidden rounded-full bg-neutral-200">
               <div className="h-full w-1/3 animate-[loading_1.1s_ease-in-out_infinite] rounded-full bg-brand" />
             </div>
-            <p className="text-xs font-medium tracking-wide text-neutral-500 uppercase">Loading yard state</p>
+            <p className="text-xs font-medium tracking-wide text-neutral-500 uppercase">{t('Loading yard state')}</p>
           </>
         )}
       </div>

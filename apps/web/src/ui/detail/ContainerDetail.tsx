@@ -5,6 +5,8 @@ import { fmtDateTime, fmtKg, fmtRelative, humanize } from '../format';
 import { DetailHeader } from './DetailHeader';
 import { Empty, EntityLink, History, KV, Loading, Pill, Route, Section, containerTone } from './parts';
 import { useRemote } from './useRemote';
+import { ContainerActions } from '../actions/ContainerActions';
+import { t as tr } from '../../lib/i18n';
 
 const STEP_EVENT: Record<string, ContainerStatus> = {
   CONTAINER_EXPECTED: 'EXPECTED',
@@ -67,9 +69,9 @@ function CustomsCard({ status }: { status: CustomsStatus }) {
       <div className={`rounded-xl border px-4 py-3 ${tone}`}>
         <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
           <span className={`h-2 w-2 rounded-full ${status === 'CLEARED' ? 'bg-ink' : 'bg-brand'}`} />
-          {t.title}
+          {tr(t.title)}
         </div>
-        <p className="mt-1 text-[12px] leading-snug text-neutral-600">{t.body}</p>
+        <p className="mt-1 text-[12px] leading-snug text-neutral-600">{tr(t.body)}</p>
       </div>
     </Section>
   );
@@ -94,7 +96,7 @@ export function ContainerDetail({ id }: { id: string }) {
         kind="container"
         id={id}
         title={c.id}
-        subtitle={`${c.type} · ${DEPARTMENT_BY_ID.get(c.departmentId)?.name ?? ''}`}
+        subtitle={`${c.type} · ${tr(DEPARTMENT_BY_ID.get(c.departmentId)?.name ?? '')}`}
         pill={<Pill tone={containerTone[status]}>{humanize(status)}</Pill>}
       />
       <Section title="Current location">
@@ -102,18 +104,19 @@ export function ContainerDetail({ id }: { id: string }) {
           <div className="flex items-center gap-3 rounded-xl bg-ink px-4 py-3 text-white">
             <div className="font-mono text-[20px] font-bold tracking-tight">{slot.id}</div>
             <div className="text-[11px] leading-tight text-white/60">
-              {zone.name}
+              {tr(zone.name)}
               <br />
-              Bay {String(slot.bay).padStart(2, '0')} · Tier {slot.tier}
+              {tr('Bay')} {String(slot.bay).padStart(2, '0')} · {tr('Tier')} {slot.tier}
             </div>
           </div>
         ) : truck ? (
-          <EntityLink kind="truck" id={truck.id} title={`On truck ${truck.plateNumber}`} subtitle={`${humanize(truck.status)}${truck.dockId ? ` at ${truck.dockId}` : ''}`} />
+          <EntityLink kind="truck" id={truck.id} title={`${tr('On truck')} ${truck.plateNumber}`} subtitle={`${humanize(truck.status)}${truck.dockId ? ` · ${truck.dockId}` : ''}`} />
         ) : (
-          <Empty>{status === 'DELIVERED' ? 'Delivered to its destination.' : status === 'DISPATCHED' ? 'Left the yard.' : 'Not in the yard yet.'}</Empty>
+          <Empty>{tr(status === 'DELIVERED' ? 'Delivered to its destination.' : status === 'DISPATCHED' ? 'Left the yard.' : 'Not in the yard yet.')}</Empty>
         )}
       </Section>
       {(live?.customs ?? c.customs) && <CustomsCard status={(live?.customs ?? c.customs)!} />}
+      <ContainerActions c={live ?? c} booked={!!data?.outboundTruck && data.outboundTruck.status !== 'GONE'} />
       <Section title="Route">
         <Route from={c.origin} to={c.destination} note="via hub" />
       </Section>
@@ -133,18 +136,18 @@ export function ContainerDetail({ id }: { id: string }) {
       </Section>
       <Section title="Trucks">
         <div className="space-y-1">
-          <div className="text-[11px] text-neutral-500">Brought in by</div>
+          <div className="text-[11px] text-neutral-500">{tr('Brought in by')}</div>
           {data?.inboundTruck ? (
             <EntityLink
               kind="truck"
               id={data.inboundTruck.id}
               title={`${data.inboundTruck.plateNumber} · ${data.inboundTruck.company}`}
-              subtitle={`${data.inboundTruck.driver.name} · arrived ${fmtRelative(data.shipment?.actualArrival ?? null)}`}
+              subtitle={`${data.inboundTruck.driver.name} · ${tr('arrived')} ${fmtRelative(data.shipment?.actualArrival ?? null)}`}
             />
           ) : (
             <Empty>Unknown carrier</Empty>
           )}
-          <div className="pt-2 text-[11px] text-neutral-500">Leaving on</div>
+          <div className="pt-2 text-[11px] text-neutral-500">{tr('Leaving on')}</div>
           {data?.outboundTruck ? (
             <EntityLink
               kind="truck"
@@ -153,7 +156,7 @@ export function ContainerDetail({ id }: { id: string }) {
               subtitle={`${data.outboundTruck.driver.name} · ${humanize(data.outboundTruck.status)}`}
             />
           ) : (
-            <Empty>Not assigned yet{data?.shipment?.plannedDeparture ? ` · planned ${fmtDateTime(data.shipment.plannedDeparture)}` : ''}</Empty>
+            <Empty>{`${tr('Not assigned yet')}${data?.shipment?.plannedDeparture ? ` · ${tr('planned')} ${fmtDateTime(data.shipment.plannedDeparture)}` : ''}`}</Empty>
           )}
         </div>
       </Section>
