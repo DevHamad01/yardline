@@ -87,12 +87,12 @@ My suggested order: Bonded/Customs → Empty Depot → Hazmat. These three reuse
 - **Done in Phase 10.** **Tablet layout** for supervisors walking the yard.
 
 ### Visual polish
-- Proper 3D models (GLB) for trucks, forklifts and buildings. The code is already set up for this.
-- Dock doors that open and close, indicator lights on trucks at turns, small worker figures near the docks.
-- An optional dusk mode (darker sky, building lights on) that stays within the black/white/orange palette.
+- Proper 3D models (GLB) for trucks, forklifts and buildings. The code is already set up for this. *(Your call on 2026-12-17: keep the in-code models for now.)*
+- **Done in Phase 11.** Dock doors that open and close, indicator lights on trucks at turns, small worker figures near the docks.
+- **Done in Phase 11.** An optional dusk mode (darker sky, building lights on) that stays within the black/white/orange palette.
 
 ### Technical housekeeping
-- Check 60 fps on a real laptop GPU, and add a small on-screen FPS meter in dev mode.
+- Check 60 fps on a real laptop GPU, and add a small on-screen FPS meter in dev mode. *(FPS meter done in Phase 11: Shift+F. The laptop check is yours.)*
 - Tests for the simulator and route geometry (no truck crosses a building, no two vehicles book the same slot).
 - Docker Compose with Postgres, so it can be deployed to a server.
 - Add `.gitattributes` to stop the CRLF/LF warnings on Windows.

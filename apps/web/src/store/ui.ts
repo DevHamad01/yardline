@@ -49,6 +49,12 @@ interface UiState {
   /** the live activity feed in the right panel; starts folded away on tablet-sized screens */
   feedOpen: boolean;
   setFeedOpen: (open: boolean) => void;
+  /** evening light: darker sky, lamps and windows lit */
+  dusk: boolean;
+  toggleDusk: () => void;
+  /** frame-rate meter for checking performance (?fps=1 or Shift+F) */
+  fps: boolean;
+  toggleFps: () => void;
   department: string; // 'all' or a department id
   view: CameraView;
   setView: (v: CameraView) => void;
@@ -75,6 +81,10 @@ export const useUi = create<UiState>((set) => ({
   bookingDraft: null,
   feedOpen: typeof window === 'undefined' || window.matchMedia('(min-width: 1100px)').matches,
   setFeedOpen: (feedOpen) => set({ feedOpen }),
+  dusk: typeof location !== 'undefined' && new URLSearchParams(location.search).get('dusk') === '1',
+  toggleDusk: () => set((s) => ({ dusk: !s.dusk })),
+  fps: typeof location !== 'undefined' && new URLSearchParams(location.search).get('fps') === '1',
+  toggleFps: () => set((s) => ({ fps: !s.fps })),
   openBooking: (draft) => set({ ops: 'book', bookingDraft: { ...draft, nonce: ++nonce } }),
   department: 'all',
   view: 'ne',

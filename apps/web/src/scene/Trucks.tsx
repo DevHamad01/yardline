@@ -6,6 +6,7 @@ import { sameRef, useSelection } from '../store/selection';
 import { cargoLook } from '../lib/poses';
 import { registry } from '../lib/sceneRegistry';
 import { TruckModel, type TruckVariant } from './models/TruckModel';
+import { TruckLights } from './models/TruckLights';
 import { useEntityEvents } from './useEntityEvents';
 import { useMotionPlayer } from './useMotionPlayer';
 
@@ -30,6 +31,7 @@ function TruckEntity({ truck, cargo }: { truck: Truck; cargo: Container | undefi
       <Select enabled={highlighted}>
         <TruckModel type={truck.type} variant={variantOf(truck)} cargo={look} rig={rig} />
       </Select>
+      <TruckLights type={truck.type} target={group} />
     </group>
   );
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FENCE, ROAD_Z, palette } from '@yardline/shared';
 import { Instances, canopyGeo, canopyMat, rng, trunkGeo, type Transform } from './Environment';
-import { mats } from './models/materials';
+import { glow, mats } from './models/materials';
 import { CITY_X, CITY_Z, SUBURB_Z, STREET_W } from './cityPlan';
 
 /**
@@ -143,7 +143,11 @@ function building(b: Batch, r: () => number, x: number, z: number, w: number, d:
   b.box(body, x, y0, z, w, h, d);
   // window bands (glass on render, white spandrels on a glass tower)
   const band = opts.glass ? M.wallA : M.glass;
-  for (let y = floor - 1.9; y < h - 1.6; y += floor) b.box(band, x, y0 + y, z, w + 0.14, opts.glass ? 0.7 : 1.2, d + 0.14);
+  // some window bands are lit at dusk; picked by position so the city layout stays the same
+  for (let y = floor - 1.9; y < h - 1.6; y += floor) {
+    const lit = !opts.glass && Math.abs(Math.round(x * 3 + z * 7 + y * 11)) % 5 < 2;
+    b.box(lit ? glow.window : band, x, y0 + y, z, w + 0.14, opts.glass ? 0.7 : 1.2, d + 0.14);
+  }
   // parapet + roof slab + plant
   b.box(M.roof, x, y0 + h, z, w - 0.7, 0.14, d - 0.7);
   if (w > 9 && d > 9) {

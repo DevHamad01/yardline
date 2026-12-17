@@ -20,7 +20,7 @@ import {
   zoneExtent,
   type ZoneDef,
 } from '@yardline/shared';
-import { mats } from './models/materials';
+import { glow, mats } from './models/materials';
 import { FONT_BOLD } from './fonts';
 import { CITY_LINKS_X, ESTATE_ROAD_X } from './cityPlan';
 
@@ -157,7 +157,7 @@ function Median() {
       </mesh>
       <Instances geometry={shrubGeo} material={shrubMat} transforms={shrubs} castShadow />
       <Instances geometry={lampPole} material={mats.ink} transforms={lamps} castShadow />
-      <Instances geometry={lampHead} material={mats.white} transforms={lamps} />
+      <Instances geometry={lampHead} material={glow.lamp} transforms={lamps} />
     </group>
   );
 }

@@ -17,6 +17,8 @@ export function ViewControls() {
   const resetView = useUi((s) => s.resetView);
   const view = useUi((s) => s.view);
   const toggleView = useUi((s) => s.toggleView);
+  const dusk = useUi((s) => s.dusk);
+  const toggleDusk = useUi((s) => s.toggleDusk);
   return (
     <div className="card absolute bottom-3 left-3 z-10 flex flex-col p-1 md:bottom-6 md:left-5">
       <Btn label={t('Zoom in')} onClick={() => zoomBy(1.4)}>
@@ -31,6 +33,18 @@ export function ViewControls() {
           <path d="M4 8.5a6.5 6.5 0 0 1 11.6-2.4M16 11.5a6.5 6.5 0 0 1-11.6 2.4" />
           <path d="M15.8 2.8v3.5h-3.5M4.2 17.2v-3.5h3.5" />
         </svg>
+      </Btn>
+      <Btn label={t(dusk ? 'Daylight' : 'Dusk: lamps and windows lit')} onClick={toggleDusk}>
+        {dusk ? (
+          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="10" cy="10" r="3.2" />
+            <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+            <path d="M15.5 12.4A6.2 6.2 0 0 1 7.6 4.5a6.2 6.2 0 1 0 7.9 7.9z" />
+          </svg>
+        )}
       </Btn>
       <Btn label={t('Reset view')} onClick={resetView}>
         <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7M3.5 3.5v3.5H7" /></svg>

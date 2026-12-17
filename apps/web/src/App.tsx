@@ -9,6 +9,7 @@ import { FilterBar } from './ui/FilterBar';
 import { BottomBar } from './ui/BottomBar';
 import { OpsOverlay } from './ui/ops/OpsOverlay';
 import { Toasts } from './ui/Toasts';
+import { FpsReadout } from './scene/FpsMeter';
 import { connectLive } from './lib/live';
 import { useLang } from './lib/i18n';
 
@@ -32,6 +33,7 @@ export function App() {
         <DetailPanel />
         <OpsOverlay />
         <Toasts />
+        <FpsReadout />
         <LoadingScreen />
       </Fragment>
     </div>

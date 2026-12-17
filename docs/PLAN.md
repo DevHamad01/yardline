@@ -153,3 +153,12 @@ Asked for on 2026-12-17: departments facing each other across the road, Bonded/C
 - **Urdu:** keys are the English strings themselves (`lib/i18n.ts`, `lib/i18n.ur.ts`), so anything untranslated simply stays English. The layout stays left-to-right; each label is set to `unicode-bidi: plaintext`, so an Urdu sentence reads right to left inside its box while IDs and numbers keep their order. Inter has no Urdu letters, so those come from Segoe UI or Noto Naskh Arabic. Event messages from the server stay English: they are generated sentences full of IDs and place names. The interface remounts when the language changes; the 3D scene does not.
 - **PKT:** every time is formatted in `Asia/Karachi` (UTC+5 all year), whatever the viewer's computer says.
 - **Tablets:** checked at 1024 × 768 and 820 × 1180. The activity feed starts folded below 1100 px, the bottom bar steps aside while a panel is open on narrow screens, and touch screens get larger chips and buttons (`pointer-coarse`).
+
+## Phase 11 notes: visual polish
+
+- **Models stay in code** (decided 2026-12-17: no GLB files for now). The model components in `scene/models/` are still the place to drop a GLB in later.
+- **Dock doors** (`scene/DockDoors.tsx`) roll up when a truck starts backing on and roll down after it leaves, at about two seconds for a full door. All doors are two instanced meshes (curtain and bottom seal), so they cost two draw calls. The cross-dock has an open canopy and no doors.
+- **Truck lights** (`scene/models/TruckLights.tsx`): the indicator on the turning side blinks while a truck turns, and white reversing lights come on while it backs into a dock. They read the truck's own motion, so they work in live mode and in replay.
+- **Workers** (`scene/Workers.tsx`): a guard at the gate, two people walking the central island, and a marshal beside every dock that has a truck on it. One instanced mesh per body part.
+- **Dusk mode:** the moon button (or `?dusk=1`) dims the light to a neutral grey evening and lights the dock lamps, island lamps and about 40% of the city windows. The colours stay black, white and orange; the lamps are the only warm light.
+- **FPS meter:** Shift+F (or `?fps=1`) shows frames per second, draw calls and triangles. On the test machine (software rendering, no graphics card) it reads about 1 fps, so the real figure has to come from a laptop.

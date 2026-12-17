@@ -23,3 +23,20 @@ export const mats = {
   vertex: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 }),
   fencePanel: new THREE.MeshStandardMaterial({ color: '#E9E9E6', roughness: 0.4, transparent: true, opacity: 0.55, depthWrite: false }),
 } as const;
+
+/**
+ * Lights. Indicators and reversing lights ignore scene lighting (they are light sources).
+ * Lamp heads, dock lamps and lit windows glow only at dusk: `setDusk` turns their emission up.
+ */
+export const glow = {
+  amber: new THREE.MeshBasicMaterial({ color: '#FF8A1F', toneMapped: false }),
+  white: new THREE.MeshBasicMaterial({ color: '#FFFFFF', toneMapped: false }),
+  lamp: std('#FAFAF8', 0.5, { emissive: new THREE.Color('#FFC58A'), emissiveIntensity: 0 }),
+  window: std('#3A3A38', 0.4, { emissive: new THREE.Color('#FFB36B'), emissiveIntensity: 0 }),
+} as const;
+
+export function setDusk(on: boolean) {
+  glow.lamp.emissiveIntensity = on ? 2.4 : 0;
+  glow.window.emissiveIntensity = on ? 1.1 : 0;
+  glow.window.color.set(on ? '#2A2A28' : '#3A3A38');
+}

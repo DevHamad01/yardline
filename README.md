@@ -50,6 +50,7 @@ On the first run the server creates the SQLite database at `apps/server/prisma/d
 - **Actions:** a container's panel has **Release hold** (bonded cargo), **Move** (pick a free slot; a forklift carries it over) and **Book pickup**. A truck that is off site has **Book a trip**. Operations → **Book shipment** books a truck to deliver, collect or both; **Fleet** lists every truck and adds new ones. Actions are off while replaying.
 - **Reports:** Operations → **Reports** downloads the stock list and the movement log as CSV, and opens a one-page shift report that prints or saves as PDF (`?report=shift&hours=12`).
 - **Language and time:** the اردو / EN button switches the interface between English and Urdu (remembered per browser). Event messages from the yard stay in English. All times are Pakistan time (PKT); the clock in the top bar shows it.
+- **Dusk and FPS:** the moon button in the view controls switches to dusk (lamps and windows lit); `?dusk=1` opens in dusk. Shift+F, or `?fps=1`, shows frames per second, draw calls and triangles.
 - **Tablets:** on screens narrower than about 1100 px the activity feed starts folded away (the **Live activity** button opens it), the stat cards shrink, and buttons grow for touch.
 
 ## Scripts

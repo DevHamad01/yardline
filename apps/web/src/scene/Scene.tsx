@@ -1,4 +1,4 @@
-import { Suspense, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { EffectComposer, N8AO, Outline, SMAA, Selection } from '@react-three/postprocessing';
@@ -11,6 +11,10 @@ import { HeatmapLayer } from './HeatmapLayer';
 import { AlertMarkers } from './AlertMarkers';
 import { useUi } from '../store/ui';
 import { Traffic } from './Traffic';
+import { DockDoors } from './DockDoors';
+import { Workers } from './Workers';
+import { FpsProbe } from './FpsMeter';
+import { setDusk } from './models/materials';
 import { Buildings } from './Buildings';
 import { StaticMerge } from './StaticMerge';
 import { StoredCargo } from './StoredCargo';
@@ -26,14 +30,18 @@ import { installDevtools } from '../lib/devtools';
 const params = new URLSearchParams(location.search);
 const AO = params.get('ao') !== '0';
 
+/** Day: bright and neutral. Dusk: low warm sun, cool sky, lamps and windows lit. */
 function Lights() {
+  const dusk = useUi((st) => st.dusk);
+  useEffect(() => setDusk(dusk), [dusk]);
   return (
     <>
-      <color attach="background" args={[palette.paper]} />
-      <hemisphereLight args={['#FFFFFF', '#D9D6CF', 1.35]} />
+      <color attach="background" args={[dusk ? '#26272A' : palette.paper]} />
+      <hemisphereLight args={dusk ? ['#D4D8E0', '#4A4B50', 1.0] : ['#FFFFFF', '#D9D6CF', 1.35]} />
       <directionalLight
         position={[120, 170, -50]}
-        intensity={2.3}
+        color={dusk ? '#F4F6FA' : '#FFFFFF'}
+        intensity={dusk ? 0.85 : 2.3}
         castShadow
         shadow-mapSize={[4096, 4096]}
         shadow-camera-left={-170}
@@ -66,6 +74,8 @@ function Yard() {
       {heatmap === 'off' ? <StoredCargo /> : <HeatmapLayer />}
       <AlertMarkers />
       <SiloFill />
+      <DockDoors />
+      <Workers />
       <Trucks />
       <Forklifts />
       <SelectionMarker />
@@ -105,6 +115,7 @@ export function Scene() {
         </EffectComposer>
       </Selection>
       <CameraRig />
+      <FpsProbe />
     </Canvas>
   );
 }

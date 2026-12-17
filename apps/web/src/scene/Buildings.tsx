@@ -14,7 +14,7 @@ import {
   type DepartmentDef,
   type DockDef,
 } from '@yardline/shared';
-import { mats } from './models/materials';
+import { glow, mats } from './models/materials';
 import { FONT_BOLD } from './fonts';
 
 /*
@@ -439,20 +439,16 @@ function DockDoor({ dock, x, open, small }: { dock: DockDef; x: number; open: bo
       <mesh material={mats.orange} position={[0, dh + 0.3, -0.45]} castShadow>
         <boxGeometry args={[dw + 0.8, 0.6, 0.9]} />
       </mesh>
+      {/* dock lamp over the door: lit at dusk */}
+      <mesh material={glow.lamp} position={[0, dh + 0.85, -0.55]}>
+        <boxGeometry args={[0.9, 0.22, 0.5]} />
+      </mesh>
       {!open && (
         <>
           <mesh material={mats.ink} position={[0, dh / 2, -0.04]}>
             <boxGeometry args={[dw, dh, 0.06]} />
           </mesh>
-          {/* half-open roll-up door */}
-          <mesh material={mats.mist} position={[0, dh - 0.75, -0.1]}>
-            <boxGeometry args={[dw, 1.5, 0.08]} />
-          </mesh>
-          {[0, 1, 2].map((i) => (
-            <mesh key={i} material={mats.grey} position={[0, dh - 1.3 + i * 0.45, -0.15]}>
-              <boxGeometry args={[dw, 0.04, 0.02]} />
-            </mesh>
-          ))}
+          {/* the roll-up door itself is animated in DockDoors */}
           {[
             [-1.3, 0.4, 0.8],
             [-0.4, 0.4, 0.8],

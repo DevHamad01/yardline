@@ -99,6 +99,8 @@ export const UR: Record<string, string> = {
   'Turn to see the north row': 'شمالی قطار دیکھنے کے لیے گھمائیں',
   'Turn to see the south row': 'جنوبی قطار دیکھنے کے لیے گھمائیں',
   'Reset view': 'منظر دوبارہ ترتیب دیں',
+  Daylight: 'دن کی روشنی',
+  'Dusk: lamps and windows lit': 'شام: بتیاں اور کھڑکیاں روشن',
   "Can't reach the yard server.": 'یارڈ سرور سے رابطہ نہیں ہو رہا۔',
   Retry: 'دوبارہ کوشش کریں',
   'Loading yard state': 'یارڈ کی حالت لوڈ ہو رہی ہے',
