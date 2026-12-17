@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/*.db
+**/*.db-journal
+apps/server/src/generated
+.git
+.vite
+ref
+*.mp4
+docs
+.env

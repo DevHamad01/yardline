@@ -18,7 +18,7 @@ Around the campus is scenery that can't be clicked: a small city to the north-we
 
 ## Run it
 
-Requires Node 22 or later (tested on Node 26).
+Requires Node 22 or later (tested on Node 26). To run it on Postgres in Docker instead, see [Run with Docker](#run-with-docker-postgres).
 
 ```bash
 npm install
@@ -64,6 +64,8 @@ Run these from the repo root.
 | `npm run db:seed` | Clears all yard data and seeds it again (180 stored items) |
 | `npm run db:seed -- 240` | The same, with 240 containers |
 | `npm run db:reset` | Recreates the tables from the schema, then seeds. Only needed after a schema change. |
+| `npm test` | Runs all tests: route geometry (a few seconds) and a one-minute simulator run on a scratch database |
+| `npm run test:routes` | Only the route geometry tests |
 | `npm run typecheck` | Type-checks every workspace |
 | `npm run build` | Production build of the web app |
 
@@ -81,14 +83,28 @@ Stop `npm run dev` before seeding, and start it again afterwards. The simulator 
 
 ## Switching to PostgreSQL
 
-SQLite needs no setup, so it is the default. To use Postgres:
+SQLite needs no setup, so it is the default. The server picks the database driver from `DATABASE_URL`: a `postgres://` or `postgresql://` URL uses Postgres, anything else uses SQLite. To run against your own Postgres:
 
 1. In `apps/server/prisma/schema.prisma`, change `provider = "sqlite"` to `provider = "postgresql"`.
-2. Install the Postgres adapter: `npm install @prisma/adapter-pg -w @yardline/server`.
-3. In `apps/server/src/db.ts`, replace the libSQL adapter with `new PrismaPg({ connectionString: DATABASE_URL })` (the comment there shows the lines).
-4. Set `DATABASE_URL=postgresql://user:pass@localhost:5432/yardline` and run `npm run dev`. The `predev` step creates the tables, and the server seeds an empty database.
+2. Set `DATABASE_URL=postgresql://user:pass@localhost:5432/yardline` and run `npm run dev`. The `predev` step generates the client and creates the tables, and the server seeds an empty database.
 
-The schema uses plain strings for statuses and types, so it runs unchanged on both databases.
+The schema uses plain strings for statuses and types, and the code has no raw SQL, so it runs unchanged on both databases.
+
+## Run with Docker (Postgres)
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8080. Compose starts three containers:
+
+| Service | What |
+| --- | --- |
+| `db` | Postgres 17. Data is kept in the `pgdata` volume between runs. |
+| `server` | The API, Socket.IO and the simulator. The image switches the schema to Postgres, creates the tables on start and seeds an empty database. |
+| `web` | The production build of the web app, served by nginx, which forwards `/api` and `/socket.io` to the server. |
+
+`docker compose down` stops it; `docker compose down -v` also deletes the data, so the next start seeds a fresh yard. Change the database password in `docker-compose.yml` before putting it on a public server.
 
 ## How it works
 
@@ -117,5 +133,6 @@ In development, the browser console has `__yard`:
 ## Notes
 
 - `package.json` lists `allowScripts` for Prisma and esbuild so their install scripts run under npm's script allow-list.
-- `npm audit` currently flags the `effect` package, which Prisma's config loader depends on. It runs only on the server at start-up and never reaches the browser bundle. Updating Prisma should clear it once a fixed release is out.
+- Prisma 7.10 pins `effect` 3.20.0, which `npm audit` flags. `package.json` overrides it to 3.22.6, the fixed release, so `npm audit` is clean. Remove the override once Prisma ships with a fixed version.
+- Line endings are stored as LF (`.gitattributes`), so Windows and Linux checkouts match.
 - Docs: [docs/REFERENCE_NOTES.md](docs/REFERENCE_NOTES.md) (what the reference video shows), [docs/PLAN.md](docs/PLAN.md) (decisions and phases) and [docs/ROADMAP.md](docs/ROADMAP.md) (ideas for later).

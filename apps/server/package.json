@@ -17,6 +17,7 @@
     "@fastify/cors": "^11.4.3",
     "@libsql/client": "^0.18.0",
     "@prisma/adapter-libsql": "^7.10.1",
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@yardline/shared": "*",
     "fastify": "^5.12.10",

@@ -93,10 +93,10 @@ My suggested order: Bonded/Customs → Empty Depot → Hazmat. These three reuse
 
 ### Technical housekeeping
 - Check 60 fps on a real laptop GPU, and add a small on-screen FPS meter in dev mode. *(FPS meter done in Phase 11: Shift+F. The laptop check is yours.)*
-- Tests for the simulator and route geometry (no truck crosses a building, no two vehicles book the same slot).
-- Docker Compose with Postgres, so it can be deployed to a server.
-- Add `.gitattributes` to stop the CRLF/LF warnings on Windows.
-- Update Prisma when a release fixes the `effect` audit warning.
+- **Done in Phase 12.** Tests for the simulator and route geometry (no truck crosses a building, no two vehicles book the same slot).
+- **Done in Phase 12** (written; not yet run on a machine with Docker). Docker Compose with Postgres, so it can be deployed to a server.
+- **Done.** Add `.gitattributes` to stop the CRLF/LF warnings on Windows.
+- **Done in Phase 12** (npm override to the fixed `effect`; drop it when Prisma updates). Update Prisma when a release fixes the `effect` audit warning.
 
 ---
 
