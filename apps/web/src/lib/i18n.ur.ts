@@ -419,4 +419,12 @@ export const UR: Record<string, string> = {
   'Open alerts': 'کھلے الرٹس',
   'No open alerts.': 'کوئی کھلا الرٹ نہیں۔',
   'Generated {when} · times are Pakistan time (PKT)': 'تیار شدہ {when} · اوقات پاکستان کے وقت (PKT) میں ہیں',
+  'Scroll left': 'بائیں جانب',
+  'Scroll right': 'دائیں جانب',
+  'Dock door': 'ڈاک دروازہ',
+  'Open bay': 'کھلی بے',
+  'Intake pit': 'ان ٹیک پٹ',
+  'Loading spout': 'لوڈنگ اسپاؤٹ',
+  'receiving only': 'صرف وصولی',
+  'dispatch only': 'صرف روانگی',
 };

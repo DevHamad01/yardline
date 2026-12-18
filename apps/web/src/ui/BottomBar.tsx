@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { DOCKS, type ContainerStatus, type TruckStatus } from '@yardline/shared';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { DEPARTMENT_BY_ID, DOCKS, type ContainerStatus, type DockDef, type TruckStatus } from '@yardline/shared';
 import { useSelection } from '../store/selection';
 import { useUi } from '../store/ui';
 import { useWorld } from '../store/world';
@@ -11,6 +11,63 @@ import { t as tr } from '../lib/i18n';
 interface Step {
   label: string;
   detail: ReactNode;
+}
+
+/**
+ * A row that scrolls sideways: the mouse wheel scrolls it left and right, and arrow buttons
+ * appear at whichever end has more to show. Touch screens swipe it as usual.
+ */
+function HScroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ left: false, right: false });
+
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setEnds({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    update();
+    // a plain wheel scrolls up and down; turn it into sideways scrolling while there is room
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      el.scrollBy({ left: e.deltaY });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      ro.disconnect();
+    };
+  }, [update]);
+
+  const page = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
+  const arrow = (dir: number) => (
+    <button
+      onClick={() => page(dir)}
+      aria-label={tr(dir < 0 ? 'Scroll left' : 'Scroll right')}
+      className={`absolute top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-ink shadow-md hover:border-brand hover:text-brand ${dir < 0 ? 'left-0' : 'right-0'}`}
+    >
+      <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d={dir < 0 ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5'} />
+      </svg>
+    </button>
+  );
+
+  return (
+    <div className="relative min-w-0 flex-1">
+      <div ref={ref} onScroll={update} className="no-scrollbar flex gap-1.5 overflow-x-auto">
+        {children}
+      </div>
+      {ends.left && arrow(-1)}
+      {ends.right && arrow(1)}
+    </div>
+  );
 }
 
 /** Horizontal tracker: done steps filled orange, the current one ringed, the rest outlined. */
@@ -105,21 +162,61 @@ function TruckTracker({ truckId }: { truckId: string }) {
   );
 }
 
+const DOCK_KIND: Record<DockDef['kind'], string> = {
+  door: 'Dock door',
+  bay: 'Open bay',
+  pit: 'Intake pit',
+  spout: 'Loading spout',
+};
+const DOCK_PURPOSE = { in: 'receiving only', out: 'dispatch only' } as const;
+
 function DockStrip() {
   const department = useUi((s) => s.department);
   const docks = useWorld((s) => s.docks);
   const trucks = useWorld((s) => s.trucks);
   const select = useSelection((s) => s.select);
   const list = DOCKS.filter((d) => department === 'all' || d.departmentId === department);
+  const card = useRef<HTMLDivElement>(null);
+  // hover card: which department a dock belongs to, drawn above the strip so the scroller can't clip it
+  const [hover, setHover] = useState<{ dock: DockDef; x: number } | null>(null);
+  const showHover = (dock: DockDef, el: HTMLElement) => {
+    const box = card.current?.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (box) setHover({ dock, x: r.left + r.width / 2 - box.left });
+  };
+  const hoverDep = hover ? DEPARTMENT_BY_ID.get(hover.dock.departmentId) : undefined;
+  const hoverTruck = hover && docks[hover.dock.id]?.truckId ? trucks[docks[hover.dock.id]!.truckId!] : undefined;
   return (
-    <div className="card pointer-events-auto flex items-center gap-4 px-4 py-3">
+    <div ref={card} className="card pointer-events-auto relative flex items-center gap-4 px-4 py-3">
+      {hover && hoverDep && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full z-20 mb-2 w-[230px] -translate-x-1/2 rounded-xl border border-black/10 bg-white px-3 py-2.5 shadow-lg"
+          style={{ left: Math.min(Math.max(hover.x, 125), (card.current?.clientWidth ?? 0) - 125) }}
+        >
+          <div className="flex items-center gap-2">
+            <span className="rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-semibold text-white">{hover.dock.label}</span>
+            <span className="text-[13px] font-semibold text-ink">{tr(hoverDep.name)}</span>
+          </div>
+          <div className="mt-1 text-[11px] text-neutral-500">{tr(hoverDep.blurb)}</div>
+          <div className="mt-2 flex items-center justify-between border-t border-black/5 pt-2 text-[11px]">
+            <span className="text-neutral-500">
+              {tr(DOCK_KIND[hover.dock.kind])}
+              {hover.dock.purpose ? ` · ${tr(DOCK_PURPOSE[hover.dock.purpose])}` : ''}
+            </span>
+            <span className={`font-medium ${hoverTruck ? 'text-brand' : 'text-neutral-500'}`}>
+              {hoverTruck ? `${hoverTruck.plateNumber} · ${tr(humanize(hoverTruck.status))}` : tr('Free')}
+            </span>
+          </div>
+        </div>
+      )}
       <div className="shrink-0 pl-1">
         <div className="text-[11px] font-medium tracking-wide text-neutral-500 uppercase">{tr('Docks')}</div>
         <div className="mt-0.5 text-[13px] font-semibold text-ink tabular-nums">
           {tr('{n}/{total} busy', { n: list.filter((d) => docks[d.id]?.truckId).length, total: list.length })}
         </div>
       </div>
-      <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+      <HScroll>
         {list.map((d) => {
           const t = docks[d.id]?.truckId ? trucks[docks[d.id]!.truckId!] : undefined;
           const busy = !!t;
@@ -127,6 +224,11 @@ function DockStrip() {
             <button
               key={d.id}
               onClick={() => select({ kind: 'dock', id: d.id })}
+              onMouseEnter={(e) => showHover(d, e.currentTarget)}
+              onMouseLeave={() => setHover(null)}
+              onFocus={(e) => showHover(d, e.currentTarget)}
+              onBlur={() => setHover(null)}
+              aria-label={`${d.label}, ${tr(DEPARTMENT_BY_ID.get(d.departmentId)?.name ?? '')}`}
               className={`flex ${list.length > 8 ? 'min-w-[92px] shrink-0' : 'min-w-[78px] flex-1'} flex-col rounded-xl border px-3 py-2 text-left transition-colors ${busy ? 'border-brand/30 bg-brand-pale hover:border-brand' : 'border-black/5 bg-neutral-50 hover:border-black/15'}`}
             >
               <span className="flex items-center justify-between text-[12px] font-semibold text-ink">
@@ -137,7 +239,7 @@ function DockStrip() {
             </button>
           );
         })}
-      </div>
+      </HScroll>
     </div>
   );
 }
